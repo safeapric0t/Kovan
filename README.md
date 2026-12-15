@@ -10,9 +10,11 @@ Windows x64 &nbsp; · &nbsp; English / Türkçe &nbsp; · &nbsp; [MIT](LICENSE)
 
 </div>
 
-![Four terminal panes in Kovan showing a sample CSV export task](docs/workspace.png)
+[![Kovan in action. Select the preview to download the English video](docs/media/Kovan-EN.webp)](https://github.com/safeapric0t/Kovan/releases/download/v0.11.0/Kovan-EN.mp4)
 
-*Demo session with simulated terminal output. Kovan uses the CLI tools and accounts you install on your computer.*
+**28-second tour** · [English MP4](https://github.com/safeapric0t/Kovan/releases/download/v0.11.0/Kovan-EN.mp4) · [Türkçe MP4](https://github.com/safeapric0t/Kovan/releases/download/v0.11.0/Kovan-TR.mp4) · [English subtitles](docs/media/Kovan-EN.srt) · [Türkçe altyazı](docs/media/Kovan-TR.srt)
+
+*Demo session with simulated terminal output. AI narration by ElevenLabs. [View the full workspace screenshot](docs/workspace.png).*
 
 ## Try it on a small change
 

@@ -1,0 +1,47 @@
+1
+00:00:00,400 --> 00:00:02,160
+Three terminals open.
+
+2
+00:00:02,240 --> 00:00:04,120
+Which agent is doing what?
+
+3
+00:00:04,240 --> 00:00:07,280
+With Kovan, see them all in one window.
+
+4
+00:00:07,360 --> 00:00:10,320
+Codex, Claude Code, and Antigravity.
+
+5
+00:00:10,400 --> 00:00:12,720
+You pick the model for each job.
+
+6
+00:00:12,720 --> 00:00:14,160
+One agent writes the code,
+
+7
+00:00:14,160 --> 00:00:16,200
+while another builds the test data.
+
+8
+00:00:16,200 --> 00:00:18,880
+In parallel, on separate Git branches.
+
+9
+00:00:18,880 --> 00:00:21,160
+Review the changes line by line.
+
+10
+00:00:21,160 --> 00:00:23,320
+Bring in only what you approve.
+
+11
+00:00:23,320 --> 00:00:25,200
+Kovan is open source.
+
+12
+00:00:25,240 --> 00:00:27,360
+Download the Windows beta on GitHub.

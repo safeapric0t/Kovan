@@ -4,7 +4,11 @@
 
 [Windows x64 beta sürümünü indir](https://github.com/safeapric0t/Kovan/releases/download/v0.11.0/Kovan-0.11.0-win-x64.zip) · [Kullanım kılavuzu](docs/guide.tr.md) · [English](README.md) · [MIT lisansı](LICENSE)
 
-![Kovan'ın dört terminali](docs/kovan.png)
+[![Kovan tanıtımından kısa bir bölüm. Türkçe videoyu indirmek için tıklayın.](docs/media/Kovan-TR.webp)](https://github.com/safeapric0t/Kovan/releases/download/v0.11.0/Kovan-TR.mp4)
+
+**28 saniyede Kovan** · [Türkçe MP4](https://github.com/safeapric0t/Kovan/releases/download/v0.11.0/Kovan-TR.mp4) · [English MP4](https://github.com/safeapric0t/Kovan/releases/download/v0.11.0/Kovan-EN.mp4) · [Türkçe altyazı](docs/media/Kovan-TR.srt) · [English subtitles](docs/media/Kovan-EN.srt)
+
+*Videoda örnek terminal çıktıları kullanıldı. Yapay zekâ seslendirmesi ElevenLabs ile oluşturuldu. [Ana ekranı görüntüle](docs/kovan.png).*
 
 ## İlk görevini çalıştır
 

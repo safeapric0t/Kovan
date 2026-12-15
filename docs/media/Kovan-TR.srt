@@ -1,0 +1,47 @@
+1
+00:00:00,400 --> 00:00:01,960
+Üç terminal açık.
+
+2
+00:00:02,000 --> 00:00:04,000
+Peki, hangi ajan ne yapıyor?
+
+3
+00:00:04,240 --> 00:00:06,480
+Kovan’la hepsini tek pencerede gör.
+
+4
+00:00:06,720 --> 00:00:09,600
+Codex, Claude Code ve Antigravity.
+
+5
+00:00:09,600 --> 00:00:11,760
+Her göreve uygun modeli sen seç.
+
+6
+00:00:11,920 --> 00:00:13,440
+Bir ajan kodu yazarken,
+
+7
+00:00:13,440 --> 00:00:15,200
+diğeri test verilerini hazırlasın.
+
+8
+00:00:15,360 --> 00:00:17,599
+Aynı anda, ayrı Git dallarında.
+
+9
+00:00:17,759 --> 00:00:19,840
+Değişiklikleri satır satır incele.
+
+10
+00:00:19,919 --> 00:00:22,240
+Yalnızca onayladıklarını projene ekle.
+
+11
+00:00:22,639 --> 00:00:24,479
+Kovan. Açık kaynak.
+
+12
+00:00:24,479 --> 00:00:26,959
+Windows beta sürümünü GitHub’dan indir.
