@@ -34,6 +34,15 @@ import {
   MessagesSquare,
 } from "lucide-react";
 import "./style.css";
+import { Studio, MapView, presets } from "./studio.jsx";
+import { t, language } from "./language.js";
+import {
+  GitFork,
+  GitCompare,
+  ChartColumn,
+  SlidersHorizontal,
+} from "lucide-react";
+import "./studio.css";
 const api = window.kovan,
   terms = new Map(),
   labels = {
@@ -78,7 +87,7 @@ const statuses = {
   paused: "Durdu",
   cancelled: "İptal edildi",
 };
-const name = (p) => p?.split(/[\\/]/).at(-1) || p || "Proje seç";
+const name = (p) => p?.split(/[\\/]/).at(-1) || p || t("Proje seç");
 const time = (t) =>
   new Date(t).toLocaleTimeString("tr", { hour: "2-digit", minute: "2-digit" });
 function Badge({ i }) {
@@ -178,42 +187,52 @@ function Pane({
         <Badge i={i} />
         <div>
           <strong>{a.name}</strong>
-          <small>{a.role}</small>
+          <small>{t(a.role)}</small>
         </div>
         <span className="spacer" />
         <span
           title={
-            opened ? "Son terminal çıktısından tahmin edilir" : active?.action
+            opened
+              ? t("Son terminal çıktısından tahmin edilir")
+              : active?.action
           }
           className={"state " + (live ? "on" : "")}
         >
           <i />
-          {active?.action ||
-            (opened
-              ? last
-                ? activity || "Çıktı geliyor"
-                : "Oturum açık"
-              : available
-                ? "CLI bulundu"
-                : a.cli === "web"
-                  ? "Manuel"
-                  : "CLI eksik")}
+          {t(
+            active?.action ||
+              (opened
+                ? last
+                  ? activity || "Çıktı geliyor"
+                  : "Oturum açık"
+                : available
+                  ? "CLI bulundu"
+                  : a.cli === "web"
+                    ? "Manuel"
+                    : "CLI eksik"),
+          )}
         </span>
         {opened ? (
-          <button title="Oturumu kapat" onClick={() => call("close", a.id)}>
+          <button
+            title={t("Oturumu kapat")}
+            onClick={() => call("close", a.id)}
+          >
             <Square />
           </button>
         ) : (
           ready &&
           available &&
           !busy && (
-            <button title="Terminali aç" onClick={() => call("terminal", a.id)}>
+            <button
+              title={t("Terminali aç")}
+              onClick={() => call("terminal", a.id)}
+            >
               <Play />
             </button>
           )
         )}
         <button
-          title={zoom ? "Küçült" : "Büyüt"}
+          title={zoom ? t("Küçült") : t("Büyüt")}
           onClick={() => setZoom(zoom ? null : a.id)}
         >
           {zoom ? <Minimize2 /> : <Maximize2 />}
@@ -230,22 +249,24 @@ function Pane({
             <p>
               {!available
                 ? a.cli === "web"
-                  ? "Görevler üzerinden metni Claude’a kopyala ve yanıtını geri getir."
-                  : "CLI bulunamadı. Ekip ayarlarını kontrol et."
+                  ? t(
+                      "Görevler üzerinden metni Claude’a kopyala ve yanıtını geri getir.",
+                    )
+                  : t("CLI bulunamadı. Ekip ayarlarını kontrol et.")
                 : !ready
-                  ? a.brief.slice(0, 110)
+                  ? t(a.brief).slice(0, 110)
                   : busy
-                    ? "Görev sırasını bekliyor."
-                    : "Etkileşimli oturum açabilirsin."}
+                    ? t("Görev sırasını bekliyor.")
+                    : t("Etkileşimli oturum açabilirsin.")}
             </p>
             {!ready && available && i === 0 && (
               <button className="soft" onClick={() => call("folder")}>
-                <FolderOpen /> Klasör seç
+                <FolderOpen /> {t("Klasör seç")}{" "}
               </button>
             )}
             {ready && available && !busy && (
               <button className="soft" onClick={() => call("terminal", a.id)}>
-                <Play /> Terminali aç
+                <Play /> {t("Terminali aç")}{" "}
               </button>
             )}
           </div>
@@ -256,7 +277,7 @@ function Pane({
         {labels[a.cli]}
         <span className="spacer" />
         <span className="modelName" title={a.model}>
-          {a.cli === "web" ? "Manuel" : a.model || "CLI varsayılanı"}
+          {a.cli === "web" ? "Manuel" : a.model || t("CLI varsayılanı")}
         </span>
       </footer>
     </section>
@@ -268,9 +289,10 @@ function Settings({ s, call, close }) {
   return (
     <>
       <p>
-        İlk ajan ekibi yönetir. Rolünü kendin yaz veya bir şablon seç. Model
-        alanı boşsa CLI varsayılanı kullanılır. Listeler erişim garantisi
-        vermez.
+        {" "}
+        {t(
+          "İlk ajan ekibi yönetir. Rolünü kendin yaz veya bir şablon seç. Model alanı boşsa CLI varsayılanı kullanılır. Listeler erişim garantisi vermez.",
+        )}{" "}
       </p>
       <div className="row">
         <button
@@ -285,10 +307,39 @@ function Settings({ s, call, close }) {
             )
           }
         >
-          Claude Code yerine Codex / AGY
+          {" "}
+          {t("Claude Code yerine Codex / AGY")}{" "}
         </button>
-        <button onClick={() => call("models")}>AGY modellerini getir</button>
+        <button onClick={() => call("models")}>
+          {t("AGY modellerini getir")}
+        </button>
       </div>
+      <h3>{t("Ekip şablonları", "Team templates")}</h3>
+      <div className="row">
+        {presets(s.lang === "en").map((p) => (
+          <button
+            key={p.title}
+            className="soft"
+            onClick={() =>
+              set(
+                p.agents.map((a, i) => ({
+                  ...a,
+                  cli: team[i]?.cli || a.cli,
+                  model: team[i]?.model || "",
+                })),
+              )
+            }
+          >
+            {p.title}
+          </button>
+        ))}
+      </div>
+      <small>
+        {t(
+          "Şablon rolleri yeniler. Kaydetmeden önce modelleri kontrol et. Kota biterse görev içeriği yalnızca seçtiğin yedek ajana aktarılır.",
+          "Templates replace roles. Review models before saving. If quota runs out, only your chosen fallback receives the task.",
+        )}
+      </small>
       {team.map((a, i) => {
         const edit = (o) =>
           set(team.map((x) => (x === a ? { ...a, ...o } : x)));
@@ -297,14 +348,14 @@ function Settings({ s, call, close }) {
             <div className="row">
               <Badge i={i} />
               <input
-                aria-label="Ad"
+                aria-label={t("Ad")}
                 value={a.name}
                 maxLength={20}
                 onChange={(e) => edit({ name: e.target.value })}
               />
               <input
-                aria-label="Rol"
-                value={a.role}
+                aria-label={t("Rol")}
+                value={t(a.role)}
                 maxLength={30}
                 onChange={(e) => edit({ role: e.target.value })}
               />
@@ -320,7 +371,7 @@ function Settings({ s, call, close }) {
               </select>
               {i > 0 && team.length > 2 && (
                 <button
-                  title="Ajanı kaldır"
+                  title={t("Ajanı kaldır")}
                   onClick={() => set(team.filter((x) => x !== a))}
                 >
                   <Trash2 />
@@ -329,7 +380,7 @@ function Settings({ s, call, close }) {
             </div>
             <div className="row">
               <select
-                aria-label="Rol şablonu"
+                aria-label={t("Rol şablonu")}
                 value=""
                 onChange={(e) => {
                   if (e.target.value)
@@ -339,21 +390,26 @@ function Settings({ s, call, close }) {
                     });
                 }}
               >
-                <option value="">Rol şablonu…</option>
+                <option value="">{t("Rol şablonu…")}</option>
                 {Object.keys(templates).map((k) => (
-                  <option key={k}>{k}</option>
+                  <option value={k} key={k}>
+                    {t(k)}
+                  </option>
                 ))}
               </select>
               {a.cli === "web" ? (
                 <small>
-                  Modeli Claude sohbetinde seç. Kovan yalnızca metin aktarır.
+                  {" "}
+                  {t(
+                    "Modeli Claude sohbetinde seç. Kovan yalnızca metin aktarır.",
+                  )}{" "}
                 </small>
               ) : (
                 <>
                   <input
                     list={"models" + a.id}
-                    aria-label="Model kimliği"
-                    placeholder="Model seç veya kimlik yaz"
+                    aria-label={t("Model kimliği")}
+                    placeholder={t("Model seç veya kimlik yaz")}
                     value={a.model || ""}
                     onChange={(e) => edit({ model: e.target.value.trim() })}
                   />
@@ -367,9 +423,28 @@ function Settings({ s, call, close }) {
             </div>
             <textarea
               value={a.brief}
-              aria-label="Talimat"
+              aria-label={t("Talimat")}
               onChange={(e) => edit({ brief: e.target.value })}
             />
+            {a.cli !== "web" && (
+              <div className="row">
+                <small>{t("Kota yedeği", "Quota fallback")}</small>
+                <select
+                  aria-label={"Fallback " + a.name}
+                  value={a.fallback || ""}
+                  onChange={(e) => edit({ fallback: e.target.value })}
+                >
+                  <option value="">{t("Kapalı", "Off")}</option>
+                  {team
+                    .filter((x) => x.id !== a.id && x.cli !== "web")
+                    .map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name} · {labels[x.cli]}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
           </div>
         );
       })}
@@ -380,19 +455,20 @@ function Settings({ s, call, close }) {
               ...team,
               {
                 id: "a" + Date.now(),
-                name: "Yeni ajan",
-                role: "Uzman",
+                name: t("Yeni ajan"),
+                role: t("Uzman"),
                 cli: "codex",
                 brief: "",
               },
             ])
           }
         >
-          <Plus /> Ajan ekle
+          <Plus /> {t("Ajan ekle")}{" "}
         </button>
       }
       <label>
-        Adım süresi (dakika)
+        {" "}
+        {t("Adım süresi (dakika)")}{" "}
         <input
           type="number"
           min={1}
@@ -401,21 +477,32 @@ function Settings({ s, call, close }) {
           onChange={(e) => setLimit(+e.target.value)}
         />
       </label>
-      <h3>CLI bağlantıları</h3>
+      <h3>{t("CLI bağlantıları")}</h3>
       {Object.entries(s.tools).map(([k, v]) => (
         <p key={k}>
           {labels[k]}
           <small>{v || "PATH içinde bulunamadı"}</small>
         </p>
       ))}
-      <button onClick={() => call("init")}>Yeniden tara</button>
+      <button onClick={() => call("init")}>{t("Yeniden tara")}</button>
       <button
         className="primary"
         onClick={() =>
-          call("settings", { agents: team, limit }).then((ok) => ok && close())
+          call("settings", {
+            agents: team.map((a) => ({
+              ...a,
+              fallback:
+                a.cli !== "web" &&
+                team.some((x) => x.id === a.fallback && x.cli !== "web")
+                  ? a.fallback
+                  : "",
+            })),
+            limit,
+          }).then((ok) => ok && close())
         }
       >
-        Kaydet
+        {" "}
+        {t("Kaydet")}{" "}
       </button>
     </>
   );
@@ -434,7 +521,7 @@ function Job({ j, call, current }) {
   return (
     <div className="block">
       <div className="row">
-        <b>{statuses[j.status]}</b>
+        <b>{t(statuses[j.status])}</b>
         <span className="spacer" />
         {new Date(j.created).toLocaleString("tr")}
       </div>
@@ -442,11 +529,13 @@ function Job({ j, call, current }) {
       {current && j.status === "web" && (
         <>
           <p>
-            {who(j.steps[j.index].id)} için metni gözden geçir. Kopyalarken
-            proje bilgilerine dikkat et. Claude sohbetinde modelini kendin seç.
+            {who(j.steps[j.index].id)}{" "}
+            {t(
+              "için metni gözden geçir. Kopyalarken proje bilgilerine dikkat et. Claude sohbetinde modelini kendin seç.",
+            )}{" "}
           </p>
           <textarea
-            aria-label="Claude metni"
+            aria-label={t("Claude metni")}
             readOnly
             rows={6}
             value={j.steps[j.index].webPrompt}
@@ -459,14 +548,16 @@ function Job({ j, call, current }) {
               }}
             >
               <Copy />
-              {copied ? "Kopyalandı" : "Metni kopyala"}
+              {copied ? t("Kopyalandı") : t("Metni kopyala")}
             </button>
-            <button onClick={() => call("webOpen")}>Claude’u aç ↗</button>
+            <button onClick={() => call("webOpen")}>
+              {t("Claude’u aç ↗")}
+            </button>
           </div>
           <textarea
-            aria-label="Claude yanıtı"
+            aria-label={t("Claude yanıtı")}
             rows={5}
-            placeholder="Yanıtı buraya yapıştır"
+            placeholder={t("Yanıtı buraya yapıştır")}
             maxLength={32000}
             value={reply}
             onChange={(e) => setReply(e.target.value)}
@@ -477,9 +568,10 @@ function Job({ j, call, current }) {
               disabled={!reply.trim()}
               onClick={() => call("webAnswer", reply)}
             >
-              Yanıtı ekibe ver
+              {" "}
+              {t("Yanıtı ekibe ver")}{" "}
             </button>
-            <button onClick={() => call("cancel")}>İptal et</button>
+            <button onClick={() => call("cancel")}>{t("İptal et")}</button>
           </div>
         </>
       )}
@@ -490,15 +582,20 @@ function Job({ j, call, current }) {
           </h3>
           <p>{j.request.message}</p>
           <p>
-            İstersen bu isteği ve gönderene dönüş adımını plana ekle.
-            Çalıştırmadan önce düzenleyebilirsin.
+            {" "}
+            {t(
+              "İstersen bu isteği ve gönderene dönüş adımını plana ekle. Çalıştırmadan önce düzenleyebilirsin.",
+            )}{" "}
           </p>
           <div className="row">
             <button className="primary" onClick={() => call("request", true)}>
-              Plana ekle
+              {" "}
+              {t("Plana ekle")}{" "}
             </button>
-            <button onClick={() => call("request", false)}>Reddet</button>
-            <button onClick={() => call("cancel")}>İptal et</button>
+            <button onClick={() => call("request", false)}>
+              {t("Reddet")}
+            </button>
+            <button onClick={() => call("cancel")}>{t("İptal et")}</button>
           </div>
         </>
       )}
@@ -509,7 +606,7 @@ function Job({ j, call, current }) {
       )}
       {current && (
         <button onClick={() => call("show")}>
-          <FolderOpen /> Çalışma klasörü
+          <FolderOpen /> {t("Çalışma klasörü")}{" "}
         </button>
       )}
       {j.steps.map(
@@ -519,7 +616,13 @@ function Job({ j, call, current }) {
               <div className="row">
                 {i < j.index ? <Check /> : <Clock3 />}
                 {j.team.find((a) => a.id === step.id)?.name}{" "}
-                {j.team.find((a) => a.id === step.id)?.model} {step.decision}
+                {j.team.find((a) => a.id === step.id)?.model} {t(step.decision)}
+                {step.original && (
+                  <small>
+                    {t("Yedek ajan", "Fallback")} · {who(step.original)} →{" "}
+                    {who(step.id)}
+                  </small>
+                )}
                 {step.started && time(step.started)}{" "}
                 {step.cost != null && "$" + step.cost.toFixed(3)}{" "}
                 {step.usage &&
@@ -563,43 +666,47 @@ function Job({ j, call, current }) {
                   />
                 </>
               ) : (
-                <p>{step.task}</p>
+                <p>{t(step.task)}</p>
               )}
               {step.result && (
                 <details>
-                  <summary>Yanıtı göster</summary>
+                  <summary>{t("Yanıtı göster")}</summary>
                   <pre>{step.result}</pre>
                 </details>
               )}
             </div>
           ),
       )}
-      {j.error && <pre className="error">{j.error}</pre>}
+      {j.error && <pre className="error">{t(j.error)}</pre>}
       {current && j.status === "paused" && j.index > 0 && (
         <p>
-          Üstteki ajanı veya görevi değiştirebilirsin. Yeniden deneme adımı
-          baştan çalıştırır. Önce dosya değişikliklerini kontrol et.
+          {" "}
+          {t(
+            "Üstteki ajanı veya görevi değiştirebilirsin. Yeniden deneme adımı baştan çalıştırır. Önce dosya değişikliklerini kontrol et.",
+          )}{" "}
         </p>
       )}
       {current && ["approval", "paused"].includes(j.status) && (
         <div className="row">
           <button className="primary" onClick={() => call("resume", draft)}>
             {j.status === "approval"
-              ? "Onayla ve çalıştır"
-              : "Adımı tekrar dene"}
+              ? t("Onayla ve çalıştır")
+              : t("Adımı tekrar dene")}
           </button>
-          <button onClick={() => call("cancel")}>Görevi iptal et</button>
+          <button onClick={() => call("cancel")}>{t("Görevi iptal et")}</button>
         </div>
       )}
       {j.status === "running" && (
         <button onClick={() => call("stop")}>
-          <Square /> Durdur
+          <Square /> {t("Durdur")}{" "}
         </button>
       )}
     </div>
   );
 }
 function App() {
+  const [map, diagram] = use(false),
+    [which, choose] = use("");
   const [s, set] = use(),
     [panel, show] = use(""),
     [err, error] = use(""),
@@ -617,7 +724,7 @@ function App() {
       set(next);
       return true;
     } catch (e) {
-      error(e.message.replace(/^.*?Error: /, ""));
+      error(t(e.message.replace(/^.*?Error: /, "")));
       return false;
     }
   }
@@ -648,9 +755,19 @@ function App() {
     return () => window.removeEventListener("keydown", key);
   }, [panel]);
   if (!s) return null;
+  language(s.lang);
   const team = busy || pending ? j.team : s.agents;
   const active = busy ? j.steps[j.index] : null;
-  const locked = busy || s.open.length > 0;
+  const allActive = active ? [active] : s.active;
+  const locked = busy || s.open.length > 0 || !!s.active.length;
+  const inspect = (id) => {
+    choose(id);
+    show("Değişiklikler");
+  };
+  const open = (a) => {
+    diagram(false);
+    focus(a.id);
+  };
   const close = () => show("");
   const start = async () => {
     if (goal.trim() && s.root && !locked && !pending) {
@@ -668,7 +785,7 @@ function App() {
         <button
           className="project"
           disabled={locked}
-          title={s.root || "Proje seç"}
+          title={s.root || t("Proje seç")}
           onClick={() => show("Projeler")}
         >
           <FolderOpen />
@@ -677,60 +794,98 @@ function App() {
         </button>
         {[
           [LayoutGrid, "Terminaller"],
+          [Network, "Organizasyon"],
+          [MessagesSquare, "Sohbet"],
           [ListTodo, "Görevler"],
+          [GitFork, "Paralel işler"],
+          [GitCompare, "Değişiklikler"],
           [BookOpen, "Hafıza"],
           [MessagesSquare, "Ekip akışı"],
+          [ChartColumn, "Kullanım"],
           [Settings2, "Ekip ayarları"],
+          [SlidersHorizontal, "Kurulum"],
         ].map(([Icon, n], i) => (
           <button
             key={n}
-            className={!i ? "selected" : ""}
-            title={n}
-            disabled={i === 2 && !s.root}
+            className={i === Number(map) ? "selected" : ""}
+            title={t(n)}
+            disabled={
+              ["Sohbet", "Paralel işler", "Değişiklikler", "Hafıza"].includes(
+                n,
+              ) && !s.root
+            }
             onClick={() => {
-              if (i) show(n);
-              else focus(null);
+              if (i === 5) inspect("");
+              else if (i > 1) show(n);
+              else {
+                diagram(i === 1);
+                focus(null);
+              }
             }}
           >
             <Icon />
-            <span>{n}</span>
-            {i === 1 && pending && <i />}
+            <span>{t(n)}</span>
+            {((i === 3 && pending) ||
+              (n === "Kurulum" && s.update.status === "ready")) && (
+              <i className="green" />
+            )}
           </button>
         ))}
-        <div className="caption">EKİP · {team.length}</div>
+        <div className="caption">
+          {t("EKİP ·")} {team.length}
+        </div>
         {team.map((a, i) => (
           <button
             key={a.id}
             title={a.name}
-            onClick={() => focus(zoom === a.id ? null : a.id)}
+            onClick={() => {
+              diagram(false);
+              focus(zoom === a.id ? null : a.id);
+            }}
           >
             <Badge i={i} />
             <span>{a.name}</span>
             <i
               className={
-                active?.id === a.id || s.open.includes(a.id) ? "green" : ""
+                allActive.some((x) => x.id === a.id) || s.open.includes(a.id)
+                  ? "green"
+                  : ""
               }
             />
           </button>
         ))}
         <div className="spacer" />
-        <button title="Menüyü daralt" onClick={() => collapse(!mini)}>
+        <button title={t("Menüyü daralt")} onClick={() => collapse(!mini)}>
           <PanelLeft />
-          <span>Menüyü daralt</span>
+          <span>{t("Menüyü daralt")}</span>
         </button>
       </aside>
       <main>
         <div className="top">
-          <h2>Terminaller</h2>
-          <span className="count">{s.open.length + Number(busy)} aktif</span>
+          <h2>{t(map ? "Organizasyon" : "Terminaller")}</h2>
+          <span className="count">
+            {s.open.length + allActive.length} {t("aktif", "active")}
+          </span>
           <span className="spacer" />
+          {!s.setup && (
+            <button className="welcome" onClick={() => show("Kurulum")}>
+              <SlidersHorizontal />
+              {t("İlk kurulum", "Quick setup")}
+            </button>
+          )}
+          <button
+            title="Language"
+            onClick={() => call("language", s.lang === "tr" ? "en" : "tr")}
+          >
+            {s.lang === "tr" ? "EN" : "TR"}
+          </button>
           {!s.root ? (
             <button className="primary" onClick={() => call("folder")}>
-              <FolderOpen /> Proje aç
+              <FolderOpen /> {t("Proje aç")}{" "}
             </button>
           ) : (
             <button
-              disabled={busy}
+              disabled={busy || !!s.active.length}
               className="soft"
               onClick={async () => {
                 for (const a of team)
@@ -740,28 +895,31 @@ function App() {
             >
               {s.open.length ? (
                 <>
-                  <Square />
-                  Tümünü kapat
+                  <Square /> {t("Tümünü kapat")}{" "}
                 </>
               ) : (
                 <>
-                  <Play />
-                  Tümünü aç
+                  <Play /> {t("Tümünü aç")}{" "}
                 </>
               )}
             </button>
           )}
         </div>
-        <div className={"grid " + (zoom ? "zoom" : "")}>
+        {map && <MapView {...{ s, team, open, show }} active={allActive} />}
+        <div
+          style={map ? { display: "none" } : {}}
+          className={"grid " + (zoom ? "zoom" : "")}
+        >
           {team.map((a, i) => (
             <Pane
               key={s.root + a.id + a.cli}
-              {...{ a, i, call, zoom, busy }}
+              {...{ a, i, call, zoom }}
+              busy={!!allActive.length}
               ready={!!s.root}
               setZoom={focus}
               available={!!s.tools[a.cli]}
               opened={s.open.includes(a.id)}
-              active={active?.id === a.id ? active : null}
+              active={allActive.find((x) => x.id === a.id)}
             />
           ))}
         </div>
@@ -769,14 +927,20 @@ function App() {
           <div className="row progress">
             <button onClick={() => show("Görevler")}>
               <ListTodo />
-              {statuses[j.status]} ·{" "}
+              {t(statuses[j.status])} ·{" "}
               {Math.min(j.index + 1, j.steps.length) - Number(j.direct)}/
               {j.steps.length - Number(j.direct)}
             </button>
             <span>{j.goal}</span>
+            {j.branch && !locked && (
+              <button onClick={() => inspect(j.id)}>
+                <GitCompare />
+                {t("Değişiklikler")}
+              </button>
+            )}
             {busy && (
               <button onClick={() => call("stop")}>
-                <Square /> Durdur
+                <Square /> {t("Durdur")}{" "}
               </button>
             )}
           </div>
@@ -786,12 +950,12 @@ function App() {
             maxLength={8000}
             placeholder={
               !s.root
-                ? "Önce çalışacağın projeyi seç…"
+                ? t("Önce çalışacağın projeyi seç…")
                 : s.open.length
-                  ? "Otomatik görev için açık terminalleri kapat."
+                  ? t("Otomatik görev için açık terminalleri kapat.")
                   : pending
-                    ? "Mevcut görevi onayla veya iptal et…"
-                    : "Ekibin ne yapmasını istiyorsun?"
+                    ? t("Mevcut görevi onayla veya iptal et…")
+                    : t("Ekibin ne yapmasını istiyorsun?")
             }
             disabled={!s.root || !!s.open.length || pending}
             value={goal}
@@ -802,18 +966,20 @@ function App() {
           />
           {goal.trim() && (
             <small>
-              Hedef, proje notları ve önceki raporlar seçilen CLI
-              sağlayıcılarına gönderilir. Hesap kotası kullanılabilir.
+              {" "}
+              {t(
+                "Hedef, proje notları ve önceki raporlar seçilen CLI sağlayıcılarına gönderilir. Hesap kotası kullanılabilir.",
+              )}{" "}
             </small>
           )}
           <div className="row">
             <Users />
             <select
-              aria-label="Hedef"
+              aria-label={t("Hedef")}
               value={target}
               onChange={(e) => to(e.target.value)}
             >
-              <option value="">Tüm ekip</option>
+              <option value="">{t("Tüm ekip")}</option>
               {team.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -827,16 +993,16 @@ function App() {
                   checked={manual}
                   onChange={(e) => ask(e.target.checked)}
                 />{" "}
-                Her adımı onayla
+                {t("Her adımı onayla")}{" "}
               </label>
             )}
-            <label title="Son commit'ten yeni Git worktree oluşturur">
+            <label title={t("Son commit'ten yeni Git worktree oluşturur")}>
               <input
                 type="checkbox"
                 checked={isolate}
                 onChange={(e) => branch(e.target.checked)}
               />
-              <GitBranch /> Ayrı dal
+              <GitBranch /> {t("Ayrı dal")}{" "}
             </label>
             <span className="spacer" />
             <button
@@ -845,7 +1011,7 @@ function App() {
               disabled={!goal.trim() || locked || pending || !s.root}
               onClick={start}
             >
-              {target ? "Gönder" : "Plan oluştur"}
+              {target ? t("Gönder") : t("Plan oluştur")}
               <ArrowUp />
             </button>
           </div>
@@ -856,27 +1022,30 @@ function App() {
           className="shade"
           onMouseDown={(e) => e.target === e.currentTarget && close()}
         >
-          <article>
+          <article className={panel === "Değişiklikler" ? "wide" : ""}>
             <header>
-              <h2>{panel}</h2>
+              <h2>{t(panel)}</h2>
               <span className="spacer" />
-              <button title="Kapat" onClick={close}>
+              <button title={t("Kapat")} onClick={close}>
                 <X />
               </button>
             </header>
+            <Studio
+              {...{ s, team, call, panel, close, show, which, inspect }}
+            />
             {panel === "Projeler" && (
               <>
                 <p>
-                  Yalnızca güvendiğin projeleri aç. CLI araçları bu klasörde
-                  çalışır. Otomatik görevler hedefi, proje notlarını ve adım
-                  sonuçlarını seçilen sağlayıcılara iletir. Hesap kotan
-                  kullanılabilir.
+                  {" "}
+                  {t(
+                    "Yalnızca güvendiğin projeleri aç. CLI araçları bu klasörde çalışır. Otomatik görevler hedefi, proje notlarını ve adım sonuçlarını seçilen sağlayıcılara iletir. Hesap kotan kullanılabilir.",
+                  )}{" "}
                 </p>
                 <button
                   className="primary"
                   onClick={() => call("folder").then((ok) => ok && close())}
                 >
-                  <Plus /> Klasör seç
+                  <Plus /> {t("Klasör seç")}{" "}
                 </button>
                 {s.recent.map((p) => (
                   <button
@@ -898,19 +1067,26 @@ function App() {
                 ))
               ) : (
                 <p>
-                  Henüz görev yok. Projeni açıp hedefini yaz. Yönetici planı
-                  hazırladığında burada düzenleyip onaylayabilirsin.
+                  {" "}
+                  {t(
+                    "Henüz görev yok. Projeni açıp hedefini yaz. Yönetici planı hazırladığında burada düzenleyip onaylayabilirsin.",
+                  )}{" "}
                 </p>
               ))}
             {panel === "Ekip akışı" && (
               <>
                 <p>
-                  Son görevin raporları ve istekleri. Manuel terminaller
-                  birbirlerinin ekranını okuyamaz.
+                  {" "}
+                  {t(
+                    "Son görevin raporları ve istekleri. Manuel terminaller birbirlerinin ekranını okuyamaz.",
+                  )}{" "}
                 </p>
                 {!j ? (
                   <p>
-                    Bir ekip görevi başlattığında devirleri burada görebilirsin.
+                    {" "}
+                    {t(
+                      "Bir ekip görevi başlattığında devirleri burada görebilirsin.",
+                    )}{" "}
                   </p>
                 ) : (
                   <>
@@ -925,24 +1101,29 @@ function App() {
                             <b>{agent.name}</b> {labels[agent.cli]}{" "}
                             {agent.model}
                           </div>
-                          <p>{step.task}</p>
+                          <p>{t(step.task)}</p>
                           {i > 0 && step.result ? (
                             <pre>{step.result}</pre>
                           ) : (
                             <small>
                               {i < j.index
-                                ? "Plan paylaşıldı"
+                                ? t("Plan paylaşıldı")
                                 : i === j.index
-                                  ? statuses[j.status]
-                                  : "Sırada"}
+                                  ? t(statuses[j.status])
+                                  : t("Sırada")}
                             </small>
                           )}
-                          {step.decision && <b>İstek · {step.decision}</b>}
+                          {step.decision && (
+                            <b>
+                              {t("İstek ·")} {step.decision}
+                            </b>
+                          )}
                         </div>
                       );
                     })}
                     <button onClick={() => show("Görevler")}>
-                      Görevi yönet
+                      {" "}
+                      {t("Görevi yönet")}{" "}
                     </button>
                   </>
                 )}
@@ -951,8 +1132,10 @@ function App() {
             {panel === "Hafıza" && (
               <>
                 <p>
-                  Bu notlar projenin her otomatik adımına eklenir. Parola veya
-                  anahtar yazma.
+                  {" "}
+                  {t(
+                    "Bu notlar projenin her otomatik adımına eklenir. Parola veya anahtar yazma.",
+                  )}{" "}
                 </p>
                 <textarea
                   rows={15}
@@ -967,7 +1150,8 @@ function App() {
                     call("memory", memory).then((ok) => ok && close())
                   }
                 >
-                  Kaydet
+                  {" "}
+                  {t("Kaydet")}{" "}
                 </button>
               </>
             )}
@@ -975,8 +1159,10 @@ function App() {
               <>
                 {(locked || pending) && (
                   <p>
-                    Ayarlar yeni görevlerde geçerli olur. Kaydetmek için çalışan
-                    oturumları kapat.
+                    {" "}
+                    {t(
+                      "Ayarlar yeni görevlerde geçerli olur. Kaydetmek için çalışan oturumları kapat.",
+                    )}{" "}
                   </p>
                 )}
                 <Settings

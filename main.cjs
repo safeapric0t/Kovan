@@ -5,6 +5,13 @@ const fs = require("node:fs"),
   path = require("node:path");
 const { randomUUID } = require("node:crypto");
 const pty = require("node-pty");
+const { probe, room, record } = require("./room.cjs");
+const { isolate, fallback } = require("./workspace.cjs");
+const updates = require("./updates.cjs");
+let diagnostics = {},
+  update = {},
+  ready,
+  checking = false;
 const {
   providers,
   defaults,
@@ -26,7 +33,48 @@ const send = (...a) => {
   if (w && !w.isDestroyed()) w.webContents.send(...a);
 };
 const out = (id, text) => send("output", id, text);
+const notify = () => send("state", state());
+const hub = room({
+  get: () => ({ db, p: project(), root }),
+  save,
+  notify,
+  cli,
+  out,
+  kill,
+});
+async function updateNow() {
+  if (checking || ready || !db.repo) return;
+  checking = true;
+  update = { status: "checking" };
+  notify();
+  try {
+    ready = await updates.install(
+      db.repo,
+      path.join(app.getPath("userData"), "updates"),
+      (version) => {
+        update = { status: "downloading", version };
+        notify();
+      },
+    );
+    update = ready
+      ? { status: "ready", version: ready.version }
+      : { status: "current" };
+  } catch (e) {
+    update = { status: "error", error: e.message };
+  } finally {
+    checking = false;
+    notify();
+  }
+}
 const state = () => ({
+  lang: db.lang || "tr",
+  setup: db.setup || false,
+  repo: db.repo || "",
+  auto: !!db.auto,
+  version: app.getVersion(),
+  update,
+  diagnostics,
+  active: hub.active(),
   root,
   recent: Object.keys(db.projects).reverse(),
   agents: db.agents,
@@ -71,7 +119,7 @@ function cli(a) {
   return [...cmd, ...modelArgs(a.model)];
 }
 function terminal(a) {
-  check(root && !sessions.has(a.id) && !worker);
+  check(root && !sessions.has(a.id) && !worker && !hub.active().length);
   const [bin, ...args] = cli(a);
   const t = pty.spawn(bin, args, {
     name: "xterm-256color",
@@ -199,6 +247,20 @@ function run() {
       worker = null;
       s.result = (final || answer).trim();
       s.finished = Date.now();
+      record(project(), a, s, "task");
+      const backup =
+        !s.original &&
+        (failed || code) &&
+        fallback(j.team, a, diagnostic || failed || tail);
+      if (backup) {
+        s.original = a.id;
+        s.id = backup.id;
+        delete s.usage;
+        delete s.cost;
+        out(a.id, "\r\nQuota → " + backup.name + "\r\n");
+        run();
+        return;
+      }
       try {
         check(
           !failed && code === 0 && s.result,
@@ -224,8 +286,81 @@ function run() {
 function action(op, v) {
   const a = db.agents.find((x) => x.id === v),
     j = current();
-  const idle = !worker && !sessions.size;
+  const idle = !worker && !sessions.size && !hub.active().length;
   switch (op) {
+    case "language":
+      db.lang = v === "en" ? "en" : "tr";
+      save();
+      break;
+    case "setup":
+      db.setup = true;
+      save();
+      break;
+    case "preferences":
+      check(!checking && !ready);
+      if (v.repo) updates.source(v.repo);
+      db.repo = v.repo;
+      db.auto = !!v.auto && !!v.repo;
+      save();
+      break;
+    case "update":
+      check(db.repo, "GitHub: owner/repo");
+      updateNow();
+      break;
+    case "restart":
+      check(idle && ready);
+      app.relaunch({ execPath: ready.exe, args: [] });
+      app.quit();
+      break;
+    case "chat":
+    case "batch":
+    case "halt":
+    case "apply":
+    case "clearChat":
+    case "review": {
+      check(
+        !worker && !sessions.size,
+        "Önce açık terminalleri ve görevleri kapat.",
+      );
+      if (op === "chat" || op === "batch")
+        check(
+          !j || ["done", "cancelled"].includes(j.status),
+          "Önce mevcut işi bitirin veya iptal edin",
+        );
+      const data = hub.action(op, v);
+      if (op === "review") return data;
+      break;
+    }
+    case "export": {
+      check(project());
+      const output = dialog.showSaveDialogSync(w, {
+        defaultPath: "kovan-export.json",
+        filters: [{ name: "JSON", extensions: ["json"] }],
+      });
+      if (output) fs.writeFileSync(output, JSON.stringify(project(), null, 2));
+      break;
+    }
+    case "forget": {
+      check(
+        idle && project() && (!j || ["done", "cancelled"].includes(j.status)),
+      );
+      if (
+        dialog.showMessageBoxSync(w, {
+          message:
+            db.lang === "en"
+              ? "Erase this project’s local history, notes and chat? Files and branches will remain."
+              : "Yerel geçmiş, notlar ve sohbet silinsin mi? Dosyalar ve dallar korunur.",
+          buttons: db.lang === "en" ? ["Cancel", "Erase"] : ["Vazgeç", "Sil"],
+          cancelId: 0,
+        }) === 1
+      ) {
+        delete db.projects[root];
+        delete db.last;
+        root = undefined;
+        save();
+      }
+      break;
+    }
     case "init":
       scan();
       break;
@@ -285,13 +420,21 @@ function action(op, v) {
             /^a\d+$/.test(x.id),
         ) && new Set(v.agents.map((x) => x.id)).size === v.agents.length,
       );
-      for (const x of v.agents) modelArgs(x.model);
+      for (const x of v.agents) {
+        modelArgs(x.model);
+        if (x.fallback)
+          check(
+            v.agents.some(
+              (y) => y.id === x.fallback && x.id !== y.id && y.cli !== "web",
+            ),
+          );
+      }
       db.agents = v.agents;
       db.limit = v.limit;
       save();
       break;
     case "memory":
-      check(root && !worker);
+      check(root && !worker && !hub.active().length);
       project().memory = v.slice(0, 8000);
       save();
       break;
@@ -305,16 +448,9 @@ function action(op, v) {
       const agent = v.target ? team.find((x) => x.id === v.target) : team[0];
       if (agent.cli !== "web") cli(agent);
       const id = randomUUID().slice(0, 10);
-      let cwd = root,
-        branch = "";
-      if (v.isolate) {
-        branch = "kovan/" + id;
-        cwd = path.join(path.dirname(root), "kovan-" + id);
-        execFileSync("git", ["worktree", "add", "-b", branch, cwd, "HEAD"], {
-          cwd: root,
-          windowsHide: true,
-        });
-      }
+      const { cwd, branch, base } = v.isolate
+        ? isolate(root)
+        : { cwd: root, branch: "" };
       const steps = v.target
         ? [{}, { id: agent.id, task: v.goal }]
         : [{ id: agent.id, task: "Ekip planını oluştur" }];
@@ -324,6 +460,7 @@ function action(op, v) {
         team,
         cwd,
         branch,
+        base,
         manual: v.manual,
         steps,
         index: v.target ? 1 : 0,
@@ -372,6 +509,10 @@ function action(op, v) {
   return state();
 }
 ipcMain.handle("call", async (e, op, v) => {
+  if (op === "probe") {
+    diagnostics = await probe(cli);
+    return state();
+  }
   if (op === "models") {
     const [file, ...args] = cli({ cli: "agy" });
     const { stdout } = await require("node:util").promisify(
@@ -420,12 +561,18 @@ else
         );
       }
     }
-    for (const p of Object.values(db.projects))
+    for (const p of Object.values(db.projects)) {
+      for (const item of [...(p.messages || []), ...(p.batches || [])])
+        if (item.status === "running") {
+          item.status = "paused";
+          item.error = "Önceki oturum kesildi";
+        }
       if (p.jobs[0]?.status === "running")
         Object.assign(p.jobs[0], {
           status: "paused",
           error: "Önceki oturum kesildi",
         });
+    }
     if (db.last && fs.existsSync(db.last)) root = db.last;
     scan();
     w = new BrowserWindow({
@@ -449,15 +596,21 @@ else
         e.preventDefault();
     });
     w.on("close", (e) => {
-      if (worker || sessions.size) {
+      if (worker || sessions.size || hub.active().length) {
         if (
           dialog.showMessageBoxSync(w, {
-            message: "Çalışan oturumlar kapatılsın mı?",
-            buttons: ["Vazgeç", "Kapat"],
+            message:
+              db.lang === "en"
+                ? "Close running sessions?"
+                : "Çalışan oturumlar kapatılsın mı?",
+            buttons:
+              db.lang === "en" ? ["Cancel", "Close"] : ["Vazgeç", "Kapat"],
+            cancelId: 0,
           }) !== 1
         )
           return e.preventDefault();
         stop("Uygulama kapatıldı");
+        for (const task of hub.active()) hub.cancel(task.id);
         for (const t of sessions.values()) t.kill();
       }
     });
@@ -466,5 +619,9 @@ else
       w.focus();
     });
     w.loadFile("dist/index.html");
+    if (db.auto) updateNow();
+    setInterval(() => {
+      if (db.auto) updateNow();
+    }, 21600000).unref();
   });
 app.on("window-all-closed", () => app.quit());

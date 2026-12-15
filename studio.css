@@ -1,0 +1,166 @@
+aside {
+  padding: 14px 12px;
+  gap: 2px;
+}
+aside button {
+  padding: 8px 10px;
+}
+.caption {
+  margin-top: 16px;
+}
+.brand {
+  padding-bottom: 12px;
+}
+.project {
+  margin-bottom: 10px;
+}
+.welcome {
+  color: #ffbe78;
+}
+article.wide {
+  width: min(940px, 94vw);
+}
+article label input[type="checkbox"] {
+  width: auto;
+}
+article select {
+  max-width: 100%;
+}
+.org {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background:
+    radial-gradient(#35363e 1px, transparent 1px) 0 0 / 19px 19px,
+    #101115;
+  border-radius: 15px;
+  border: 1px solid #30323b;
+  padding: 16px;
+}
+.org > .row {
+  color: #b1b7c5;
+  background: #181a20;
+  padding: 5px 13px;
+  border-radius: 10px;
+  margin-bottom: 15px;
+}
+.diagram {
+  position: relative;
+}
+.person {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 28%;
+  max-width: 264px;
+  min-height: 104px;
+  background: #1d2029;
+  border: 1px solid #424753;
+  box-shadow: 0 6px 24px #0004;
+  display: grid;
+  text-align: left;
+  padding: 13px 17px;
+  border-radius: 14px;
+  gap: 4px;
+}
+.person strong {
+  color: #e4e7ed;
+}
+.person small,
+.person strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.person.lead {
+  background: #30251c;
+  border-color: #94663a;
+}
+.person.live {
+  border-color: #67dbab;
+}
+.person.live small:last-child {
+  color: #67dbab;
+}
+.pulse {
+  stroke-dasharray: 7 9;
+  animation: flow 0.85s linear infinite;
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}
+.feed {
+  overflow: auto;
+  max-height: 44vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bubble {
+  border: 1px solid #31343c;
+  border-radius: 12px;
+  padding: 13px;
+  background: #20232b;
+  max-width: 94%;
+  align-self: start;
+}
+.bubble.mine {
+  background: #31281f;
+  align-self: end;
+}
+.bubble pre {
+  font:
+    14px/1.5 "Segoe UI",
+    sans-serif;
+  margin-bottom: 0;
+  color: #dddfe6;
+}
+.bubble strong {
+  color: #ffbc74;
+}
+.diff {
+  background: #101115;
+  padding: 16px;
+  line-height: 1.65;
+}
+.diff .plus {
+  background: #123528;
+  color: #a8efcd;
+}
+.diff .minus {
+  background: #401e24;
+  color: #ffb5b5;
+}
+.snippet {
+  word-break: break-word;
+}
+.toast {
+  max-height: 40vh;
+  overflow: auto;
+}
+.block select {
+  min-width: 0;
+  max-width: 100%;
+}
+.block .row select {
+  max-width: 48%;
+}
+.state {
+  max-width: 43%;
+  overflow: hidden;
+}
+.mini aside button {
+  min-height: 34px;
+}
+article .row select {
+  min-width: 0;
+}
+article h3 {
+  overflow-wrap: anywhere;
+}

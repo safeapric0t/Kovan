@@ -118,6 +118,7 @@ function event(line) {
       fail: e.is_error,
       log: e.is_error ? e.result || e.errors?.join(" ") : null,
       cost: e.total_cost_usd,
+      usage: e.usage,
     };
   if (e.type === "turn.completed") return { usage: e.usage };
   if (e.type === "turn.failed" || e.type === "error")

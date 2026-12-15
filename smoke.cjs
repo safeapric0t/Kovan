@@ -11,6 +11,18 @@ const path = require("node:path"),
     `if(process.argv.includes("exec")){
       const text=require("fs").readFileSync(0,"utf8")
       if(text.includes("STOP_TEST"))setInterval(()=>{},5000)
+      else if(text.includes("QUOTA_TEST")&&process.argv.includes("demo-model")){
+        console.error("usage limit exceeded");process.exitCode=1
+      }
+      else if(text.startsWith("Team discussion")){
+        console.log(JSON.stringify({type:"turn.completed",usage:{input_tokens:120,output_tokens:10}}))
+        console.log(JSON.stringify({type:"item.completed",item:{type:"agent_message",text:text.includes("Message from user:")?"KOVAN_TO a2 Please review":"RELAY_OK"}}))
+      }
+      else if(text.includes("Concurrent assignments")){
+        const id=text.match(/Your ID: (a[0-9]+)/)[1]
+        require("fs").writeFileSync(id+".txt","parallel "+id+"\\n")
+        setTimeout(()=>console.log(JSON.stringify({type:"item.completed",item:{type:"agent_message",text:"BATCH_OK"}})),900)
+      }
       else if(text.includes("AUTH_TEST")&&process.argv.includes("demo-model")){
         console.error("Eligibility check failed: Verify your account")
         console.error("https://accounts.google.com/v3/signin/continue?plt=example")
@@ -195,6 +207,83 @@ const path = require("node:path"),
     assert.equal(restored.id, job.id);
     assert.equal(restored.status, "web");
     console.log("Git worktree isolation and restart OK");
+    reopened.setDefaultTimeout(9000);
+    reopened.on("pageerror", (e) => errors.push(e.message));
+    const ipc = (op, v) =>
+      reopened.evaluate(([o, v]) => window.kovan.call(o, v), [op, v]);
+    await ipc("cancel");
+    await reopened.keyboard.press("Escape");
+    await reopened.getByTitle("Language").click();
+    await reopened.getByTitle("Organization").click();
+    await reopened.locator(".person").first().waitFor();
+    await reopened.screenshot({ path: ".preview/map.png" });
+    await reopened.locator(".person").first().click();
+    assert.equal(await reopened.locator(".pane:visible").count(), 1);
+    await reopened.getByTitle("Team settings").click();
+    await reopened.getByText("Marketing", { exact: true }).click();
+    await reopened.getByLabel("Fallback Ada").selectOption("a2");
+    await reopened.getByText("Save", { exact: true }).click();
+    await reopened.getByTitle("Chat").click();
+    await reopened.getByLabel("Chat message").fill("RELAY_TEST");
+    await reopened.locator("article input[type=checkbox]").check();
+    await reopened
+      .locator("article")
+      .getByText("Send", { exact: true })
+      .click();
+    await reopened
+      .locator("article")
+      .getByText("RELAY_OK", { exact: true })
+      .waitFor();
+    await reopened.keyboard.press("Escape");
+    await reopened.getByTitle("Usage").click();
+    await reopened
+      .getByText(/260 token/)
+      .first()
+      .waitFor();
+    await reopened.keyboard.press("Escape");
+    const waitIdle = async () => {
+      for (let i = 0; i < 100; i++) {
+        const s = await ipc("init");
+        if (!s.active.length && s.jobs[0]?.status !== "running") return s;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      throw Error("Timeout waiting for agents");
+    };
+    await ipc("start", { goal: "QUOTA_TEST", target: "a0" });
+    const retry = (await waitIdle()).jobs[0].steps[1];
+    assert.equal(retry.original, "a0");
+    assert.equal(retry.id, "a2");
+    assert.equal(retry.result, "Bitti");
+    console.log(
+      "Language, map, templates, live chat, usage, quota fallback OK",
+    );
+    await reopened.getByTitle("Parallel work").click();
+    await reopened.getByLabel("Parallel Ada").fill("First task");
+    await reopened.getByLabel("Parallel Nova").fill("Second task");
+    await reopened.getByText(/Start in parallel/).click();
+    await reopened.getByText("2 active", { exact: true }).waitFor();
+    const batch = (await waitIdle()).batches;
+    assert.equal(batch.length, 2);
+    assert.notEqual(batch[0].cwd, batch[1].cwd);
+    for (const b of batch) assert.equal(b.result, "BATCH_OK");
+    assert.equal(fs.existsSync(path.join(repo, "a2.txt")), false);
+    const id = batch[0].key,
+      patch = await ipc("review", { id });
+    assert.ok(patch.safe);
+    assert.match(patch.patch, /parallel a2/);
+    await assert.rejects(ipc("apply", { id, hash: patch.hash }), /temiz/);
+    fs.writeFileSync(path.join(repo, "sample.txt"), "base");
+    await assert.rejects(ipc("apply", { id, hash: "outdated" }), /incele/);
+    await ipc("apply", { id, hash: patch.hash });
+    assert.equal(
+      fs.readFileSync(path.join(repo, "a2.txt"), "utf8").trim(),
+      "parallel a2",
+    );
+    assert.equal(fs.existsSync(path.join(repo, "a0.txt")), false);
+    assert.deepEqual(errors, []);
+    console.log(
+      "Parallel isolation, preview, conflict safeguards and apply OK",
+    );
     console.log("Electron smoke OK");
   } finally {
     await app.close();

@@ -1,10 +1,22 @@
 # Kovan
 
-[0.10.1 sürüm notları ve test kapsamı](RELEASE.md)
+[0.11.0 sürüm notları ve test kapsamı](RELEASE.md)
 
-Claude Code, Antigravity CLI ve Codex için Türkçe masaüstü çalışma alanı. Windows x64 ön sürümü, MIT lisansı.
+Claude Code, Antigravity CLI ve Codex için Türkçe ve İngilizce masaüstü çalışma alanı. Windows x64 ön sürümü, MIT lisansı.
 
 ![Kovan ana ekranı](docs/kovan.png)
+
+## 0.11.0 ile ilk kullanım
+
+**İlk kurulum** üzerinden dil seçin ve hesapları kontrol edin. Oturum algılanması ücretli modele erişim garantisi vermez. **Ekip ayarları** içinde Yazılım, Araştırma veya Pazarlama şablonunu seçin. Model alanlarını gözden geçirin. Kullanım kotası bittiğinde başka bir sağlayıcıya aktarım istiyorsanız ilgili ajan için yedek seçip kaydedin. Bu seçenek kapalı başlar. İlk denemenin kısmi değişiklikleri korunur.
+
+![Organizasyon](docs/organization.png)
+
+- **Organizasyon** ekranında ajan kutusuna tıklayarak terminale geçin. Aktif bağlantılar hareketli gösterilir.
+- **Sohbet** seçilen CLI’a son 12 sohbet mesajını iletir. Her birinden en fazla 1800 karakter alınır. Farklı CLI ajanlarına eşzamanlı yazılabilir. İzin kutusu işaretlenirse ajan bir soruyu diğer ajana iletebilir. Bir kullanıcı mesajından en fazla iki ek çağrı başlatılır. Aynı anda meşgul olan ajan için otomatik sıra tutulmaz. Manuel terminaller bağımsızdır. Claude Web için Görevler ekranını kullanın.
+- **Paralel işler** için Git deposunun kök klasörünü seçin. 2–6 farklı CLI ajanına bağımsız görevler yazın. Her biri son commit'ten ayrı bir worktree alır. Görevler ve hafıza seçili sağlayıcılara gider. Yöneticili planlar sıralı yürür. Paralel çalışma kullanıcı seçimiyle başlar.
+- **Değişiklikler** altında dal seçerek Git farklarını inceleyin. Onay yalnızca önizleme değişmediyse, proje klasörü temizse ve başlangıç commit'i aynıysa metin yamasını uygular. Commit oluşturulmaz. Bir sonraki yamadan önce ana klasör yeniden temiz olmalıdır. İkili dosyaları, çok büyük değişiklikleri ve çakışmaları elle inceleyin. Ana klasörde çalışan araçlar değişiklikleri doğrudan diske yazar.
+- **Kullanım** son 1000 kayıt için araçların bildirdiği tüketimi özetler. Kullanılabilir olduğunda AGY kota değerleri hesap kontrolüyle gelir. Eksik tutarlar gerçek faturanın yerini tutmaz. Son 200 sohbet kaydı, paralel görev sonuçları ve kullanım kayıtları proje verileriyle yerel olarak tutulur. Kurulum ekranında bu verileri JSON olarak dışa aktarabilir veya proje kaydını silebilirsiniz. Projenin dosyaları ve Git dalları silinmez.
 
 ## Başlangıç
 
@@ -47,7 +59,7 @@ npm run smoke
 npm run pack
 ```
 
-Paket release/Kovan-0.10.1 altına çıkar. npm run smoke Windows üzerinde geçici bir Codex taklidiyle dört terminal, plan onayı, model ataması, Claude Web yanıt aktarımı ve ajanlar arası istek akışını sınar. Gerçek sağlayıcı görevlerini sınamaz. Diğer işletim sistemleri için paket sağlanmaz.
+Paket release/Kovan-0.11.0 altına çıkar. npm run smoke Windows üzerinde geçici bir Codex taklidiyle dört terminal, plan onayı, model ataması, Claude Web yanıt aktarımı ve ajanlar arası istek akışını sınar. Gerçek sağlayıcı görevlerini sınamaz. Diğer işletim sistemleri için paket sağlanmaz.
 
 - main.cjs süreçleri, zaman aşımını, Git çalışma klasörlerini ve proje kayıtlarını yönetir.
 - engine.cjs CLI başlatıcılarını, olay ayrıştırmayı, plan doğrulamayı ve bağlamı içerir.
@@ -55,12 +67,13 @@ Paket release/Kovan-0.10.1 altına çıkar. npm run smoke Windows üzerinde geç
 
 ## Bilinen sınırlar
 
-Etkileşimli durumlar terminaldeki son İngilizce ifadelerden tahmin edilir. Otomatik akış CLI olaylarını kullanır. Durumlar modelin gizli düşüncelerini göstermez. Başarılı çıkış ve bir yanıt alınması kodun doğru çalıştığını garanti etmez. İnteraktif izin gereken işlemler otomatik modda başarısız olabilir. Yeniden deneme aynı adımı baştan çalıştırır. Sürüm otomatik paralel dağıtım, genel görev kuyruğu veya otomatik birleştirme içermez.
+Etkileşimli durumlar terminaldeki son İngilizce ifadelerden tahmin edilir. Otomatik akış CLI olaylarını kullanır. Durumlar modelin gizli düşüncelerini göstermez. Başarılı çıkış ve bir yanıt alınması kodun doğru çalıştığını garanti etmez. İnteraktif izin gereken işlemler otomatik modda başarısız olabilir. Yeniden deneme aynı adımı baştan çalıştırır. Otomatik dağıtım ve birleştirme yerine paralel görevleri siz belirleyip yamaları ayrı ayrı onaylarsınız.
 
 CLI arayüzleri zamanla değişebilir. [Antigravity olay biçimi](https://antigravity.google/docs/cli/headless/) için sağlayıcının belgesine bakın. Hata bildirirken işletim sistemi, CLI sürümü, tekrar adımları ve hassas verileri çıkarılmış çıktıyı ekleyin.
 
 ## Lisans
 
 MIT. CLI ürünlerinin lisansları ve kullanım koşulları ayrıdır. Kovan bağımsız bir projedir.
+
 
 
