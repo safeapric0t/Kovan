@@ -1,6 +1,6 @@
 {
   "name": "kovan",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Local multi-agent CLI workspace",
   "main": "main.cjs",
   "scripts": {

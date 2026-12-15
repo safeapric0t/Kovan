@@ -1,5 +1,7 @@
 # Kovan
 
+[0.10.1 sürüm notları ve test kapsamı](RELEASE.md)
+
 Claude Code, Antigravity CLI ve Codex için Türkçe masaüstü çalışma alanı. Windows x64 ön sürümü, MIT lisansı.
 
 ![Kovan ana ekranı](docs/kovan.png)
@@ -45,7 +47,7 @@ npm run smoke
 npm run pack
 ```
 
-Paket release/Kovan-0.10.0 altına çıkar. npm run smoke Windows üzerinde geçici bir Codex taklidiyle dört terminal, plan onayı, model ataması, Claude Web yanıt aktarımı ve ajanlar arası istek akışını sınar. Gerçek sağlayıcı görevlerini sınamaz. Diğer işletim sistemleri için paket sağlanmaz.
+Paket release/Kovan-0.10.1 altına çıkar. npm run smoke Windows üzerinde geçici bir Codex taklidiyle dört terminal, plan onayı, model ataması, Claude Web yanıt aktarımı ve ajanlar arası istek akışını sınar. Gerçek sağlayıcı görevlerini sınamaz. Diğer işletim sistemleri için paket sağlanmaz.
 
 - main.cjs süreçleri, zaman aşımını, Git çalışma klasörlerini ve proje kayıtlarını yönetir.
 - engine.cjs CLI başlatıcılarını, olay ayrıştırmayı, plan doğrulamayı ve bağlamı içerir.
@@ -60,4 +62,5 @@ CLI arayüzleri zamanla değişebilir. [Antigravity olay biçimi](https://antigr
 ## Lisans
 
 MIT. CLI ürünlerinin lisansları ve kullanım koşulları ayrıdır. Kovan bağımsız bir projedir.
+
 

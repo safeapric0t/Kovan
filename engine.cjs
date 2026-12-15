@@ -219,8 +219,27 @@ function prompt(job, agents, memory) {
         "\nKısa sonuç raporu ver. Görevi tamamlayamazsan yanıtına BLOCKED: ile başla.",
   ].join("\n");
 }
+function failureText(input) {
+  const raw = String(input);
+  if (
+    /eligibility check failed|verify your account|accounts\.google\.com\/v3\/signin/i.test(
+      raw,
+    )
+  )
+    return "Google hesabı doğrulama istiyor. Antigravity terminalini açıp Google doğrulamasını tamamla. Sonra terminali kapatıp yeniden dene veya adımı başka ajana ata.";
+  if (
+    /authentication required|not logged in|login required|please sign in/i.test(
+      raw,
+    )
+  )
+    return "CLI oturumu açılmamış. İlgili terminalde giriş yapıp oturumu kapattıktan sonra tekrar dene.";
+  return raw
+    .replace(/https?:\/\/[^\s?]+\?\S+/gi, "[bağlantı gizlendi]")
+    .slice(-800);
+}
 function advance(j) {
   const s = j.steps[j.index];
+  if (/^BLOCKED:/i.test(s.result.trim())) throw Error(failureText(s.result));
   if (!j.index) {
     j.steps.push(...plan(s.result, j.team));
     j.index = 1;
@@ -267,6 +286,7 @@ function respond(j, accept) {
   j.status = j.index === j.steps.length ? "done" : "approval";
 }
 module.exports = {
+  failureText,
   modelArgs,
   advance,
   respond,

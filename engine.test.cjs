@@ -10,6 +10,39 @@ const {
 } = require("./engine.cjs");
 const read = (o) => event(JSON.stringify(o));
 const { advance, respond, modelArgs } = require("./engine.cjs");
+const { failureText } = require("./engine.cjs");
+test("Authentication failures do not store verification URLs", () => {
+  const detail = failureText(
+    "Eligibility check failed: Verify your account https://accounts.google.com/v3/signin/continue?plt=example",
+  );
+  assert.match(detail, /Google hesabı/);
+  assert.doesNotMatch(detail, /plt|example|https/);
+  assert.doesNotMatch(
+    failureText("Failure https://example.org/oauth?token=secret"),
+    /secret/,
+  );
+  assert.match(failureText("Authentication required"), /CLI oturumu/);
+});
+test("Blocked and malformed results cannot advance a job", () => {
+  const j = sample();
+  j.steps[1].result = "BLOCKED: access";
+  assert.throws(() => advance(j));
+  assert.equal(j.index, 1);
+  j.index = 0;
+  j.steps[0].result = "malformed";
+  assert.throws(() => advance(j));
+  assert.equal(j.index, 0);
+});
+test("Manual approval pauses between steps", () => {
+  const j = sample();
+  j.manual = true;
+  j.steps[1].result = "ok";
+  j.steps.push({ id: "a2", result: "ok" });
+  advance(j);
+  assert.equal(j.status, "approval");
+  advance(j);
+  assert.equal(j.status, "done");
+});
 test("Model selection is a single validated argument", () => {
   assert.deepEqual(modelArgs("gpt-test"), ["--model", "gpt-test"]);
   assert.deepEqual(modelArgs(""), []);

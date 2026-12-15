@@ -194,8 +194,10 @@ function Pane({
                 ? activity || "Çıktı geliyor"
                 : "Oturum açık"
               : available
-                ? "Hazır"
-                : "CLI eksik")}
+                ? "CLI bulundu"
+                : a.cli === "web"
+                  ? "Manuel"
+                  : "CLI eksik")}
         </span>
         {opened ? (
           <button title="Oturumu kapat" onClick={() => call("close", a.id)}>
@@ -525,9 +527,13 @@ function Job({ j, call, current }) {
                     (step.usage.output_tokens || 0) +
                     " token"}
               </div>
-              {current && j.status === "approval" && i >= j.index ? (
+              {current &&
+              (j.status === "approval" ||
+                (j.status === "paused" && j.index > 0)) &&
+              i >= j.index ? (
                 <>
                   <select
+                    aria-label={"Adım ajanı " + i}
                     value={steps[i - j.index].id}
                     onChange={(e) =>
                       edit(
@@ -539,7 +545,7 @@ function Job({ j, call, current }) {
                   >
                     {j.team.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.name}
+                        {a.name} · {labels[a.cli]} {a.model}
                       </option>
                     ))}
                   </select>
@@ -569,6 +575,12 @@ function Job({ j, call, current }) {
           ),
       )}
       {j.error && <pre className="error">{j.error}</pre>}
+      {current && j.status === "paused" && j.index > 0 && (
+        <p>
+          Üstteki ajanı veya görevi değiştirebilirsin. Yeniden deneme adımı
+          baştan çalıştırır. Önce dosya değişikliklerini kontrol et.
+        </p>
+      )}
       {current && ["approval", "paused"].includes(j.status) && (
         <div className="row">
           <button className="primary" onClick={() => call("resume", draft)}>

@@ -13,6 +13,7 @@ const {
   event,
   modelArgs,
   advance,
+  failureText,
   respond,
   prompt,
 } = require("./engine.cjs");
@@ -144,7 +145,8 @@ function run() {
     save();
     out(a.id, "\r\n\x1b[33m▶ " + s.task + "\x1b[0m\r\n");
     c.timer = setTimeout(() => stop("Adım süresi doldu"), db.limit * 60000);
-    let answer = "",
+    let diagnostic = "",
+      answer = "",
       final = "",
       failed = "",
       tail = "";
@@ -166,12 +168,17 @@ function run() {
         ? JSON.stringify({ event: "user", message: { content: text } })
         : text) + "\n",
     );
-    createInterface({ input: c.stderr }).on("line", log);
+    createInterface({ input: c.stderr }).on("line", (line) => {
+      const safe = failureText(line);
+      if (safe.startsWith("Google hesabı") || safe.startsWith("CLI oturumu"))
+        diagnostic = safe;
+      log(safe);
+    });
     createInterface({ input: c.stdout }).on("line", (line) => {
       if (worker !== c) return;
       try {
         const e = event(line);
-        if (e.fail) failed = e.log || "CLI hata döndürdü";
+        if (e.fail) failed = failureText(e.log || "CLI hata döndürdü");
         if (e.answer) answer = (answer + e.answer + "\n").slice(-32000);
         if (e.final) final = String(e.final).slice(-32000);
         if (e.cost != null) s.cost = e.cost;
@@ -181,7 +188,7 @@ function run() {
           send("state", state());
           log("› " + e.action);
         }
-        log(e.log || e.answer || (!answer && e.final));
+        log(e.fail ? failed : e.log || e.answer || (!answer && e.final));
       } catch {
         log(line);
       }
@@ -195,9 +202,11 @@ function run() {
       try {
         check(
           !failed && code === 0 && s.result,
-          failed || tail || "Yanıt alınamadı • " + code,
+          diagnostic ||
+            failed ||
+            failureText(tail) ||
+            "Yanıt alınamadı • " + code,
         );
-        check(!/^BLOCKED:/i.test(s.result), s.result.slice(0, 600));
         advance(j);
       } catch (e) {
         j.status = "paused";
@@ -226,6 +235,10 @@ function action(op, v) {
     case "webAnswer": {
       check(idle && j.status === "web" && v.trim() && v.length <= 32000);
       const s = j.steps[j.index];
+      check(
+        !/^BLOCKED:/i.test(v.trim()),
+        "Claude görevi tamamlayamadı. Yanıtı gözden geçir veya görevi iptal et.",
+      );
       s.result = v.trim();
       s.finished = Date.now();
       advance(j);
@@ -326,7 +339,12 @@ function action(op, v) {
       if (v?.length) {
         check(
           v.length === j.steps.length - j.index &&
-            v.every((x) => x.task.trim() && j.team.some((a) => a.id === x.id)),
+            v.every(
+              (x) =>
+                x.task.trim() &&
+                x.task.length <= 8000 &&
+                j.team.some((a) => a.id === x.id),
+            ),
         );
         j.steps.splice(
           j.index,
@@ -382,9 +400,26 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else
   app.whenReady().then(() => {
     file = path.join(app.getPath("userData"), "workspace.json");
-    db = fs.existsSync(file)
-      ? JSON.parse(fs.readFileSync(file, "utf8"))
-      : { agents: defaults, projects: {}, limit: 20 };
+    db = { agents: defaults, projects: {}, limit: 20 };
+    if (fs.existsSync(file)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+        check(
+          Array.isArray(parsed.agents) &&
+            parsed.agents.length >= 2 &&
+            parsed.projects &&
+            Object.values(parsed.projects).every((p) => Array.isArray(p.jobs)),
+        );
+        db = parsed;
+      } catch {
+        const backup = file + ".damaged-" + Date.now();
+        fs.renameSync(file, backup);
+        dialog.showErrorBox(
+          "Kovan kaydı açılamadı",
+          "Eski dosya korundu. Varsayılan ekiple başlanacak.\n" + backup,
+        );
+      }
+    }
     for (const p of Object.values(db.projects))
       if (p.jobs[0]?.status === "running")
         Object.assign(p.jobs[0], {
