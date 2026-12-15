@@ -1,0 +1,386 @@
+const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
+const { spawn, execFileSync } = require("node:child_process");
+const { createInterface } = require("node:readline");
+const fs = require("node:fs"),
+  path = require("node:path");
+const { randomUUID } = require("node:crypto");
+const pty = require("node-pty");
+const {
+  providers,
+  defaults,
+  resolveCLI,
+  flags,
+  event,
+  plan,
+  prompt,
+} = require("./engine.cjs");
+let w, file, db, root, worker, tools;
+const sessions = new Map();
+const project = () => db.projects[root];
+const current = () => project()?.jobs[0];
+const send = (...a) => {
+  if (w && !w.isDestroyed()) w.webContents.send(...a);
+};
+const out = (id, text) => send("output", id, text);
+const state = () => ({
+  root,
+  recent: Object.keys(db.projects).reverse(),
+  agents: db.agents,
+  limit: db.limit,
+  tools,
+  open: [...sessions.keys()],
+  ...project(),
+});
+function save() {
+  fs.writeFileSync(file + ".tmp", JSON.stringify(db), { mode: 0o600 });
+  fs.renameSync(file + ".tmp", file);
+  send("state", state());
+}
+function scan() {
+  tools = Object.fromEntries(
+    providers.map((n) => [n, resolveCLI(n)?.at(-1) || null]),
+  );
+}
+function select(dir) {
+  root = fs.realpathSync(dir);
+  if (!fs.statSync(root).isDirectory()) throw Error("Klasör bulunamadı");
+  db.projects[root] ??= { memory: "", jobs: [] };
+  db.last = root;
+  save();
+}
+function check(test, message = "İşlem şu anda kullanılamıyor") {
+  if (!test) throw Error(message);
+}
+function cli(a) {
+  const cmd = resolveCLI(a.cli);
+  check(cmd, a.cli + " PATH içinde bulunamadı");
+  return cmd;
+}
+function terminal(a) {
+  check(root && !sessions.has(a.id) && !worker);
+  const [bin, ...args] = cli(a);
+  const t = pty.spawn(bin, args, {
+    name: "xterm-256color",
+    cwd: root,
+    cols: 90,
+    rows: 25,
+    env: { ...process.env, TERM: "xterm-256color" },
+  });
+  sessions.set(a.id, t);
+  t.onData((s) => {
+    if (sessions.get(a.id) === t) out(a.id, s);
+  });
+  t.onExit(({ exitCode }) => {
+    if (sessions.get(a.id) === t) {
+      sessions.delete(a.id);
+      out(a.id, "\r\n[Oturum kapandı • " + exitCode + "]\r\n");
+      send("state", state());
+    }
+  });
+  send("state", state());
+}
+function kill(child) {
+  try {
+    if (process.platform === "win32")
+      execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
+        windowsHide: true,
+      });
+    else process.kill(-child.pid, "SIGTERM");
+  } catch {
+    child.kill();
+  }
+}
+function stop(reason) {
+  if (worker) {
+    const c = worker;
+    worker = null;
+    clearTimeout(c.timer);
+    kill(c);
+    const j = current();
+    j.status = "paused";
+    j.error = reason;
+    save();
+  }
+}
+function run() {
+  const j = current(),
+    s = j.steps[j.index],
+    a = j.team.find((x) => x.id === s.id);
+  try {
+    check(!worker && !sessions.size);
+    const [bin, ...args] = cli(a);
+    const c = spawn(bin, [...args, ...flags(a.cli, !j.index)], {
+      cwd: j.cwd,
+      windowsHide: true,
+      detached: process.platform !== "win32",
+    });
+    worker = c;
+    j.status = "running";
+    j.error = "";
+    s.started = Date.now();
+    s.action = j.index ? "Çalışıyor" : "Planlıyor";
+    s.result = "";
+    save();
+    out(a.id, "\r\n\x1b[33m▶ " + s.task + "\x1b[0m\r\n");
+    c.timer = setTimeout(() => stop("Adım süresi doldu"), db.limit * 60000);
+    let answer = "",
+      final = "",
+      failed = "",
+      tail = "";
+    function log(str) {
+      if (worker !== c || !str) return;
+      const clean = String(str).replace(/[\x00-\x09\x0b-\x1f]/g, "");
+      tail = (tail + clean).slice(-600);
+      out(a.id, clean.replace(/\n/g, "\r\n") + "\r\n");
+    }
+    c.on("error", (e) => {
+      failed = e.message;
+    });
+    c.stdin.on("error", (e) => {
+      if (e.code !== "EPIPE") failed = e.message;
+    });
+    const text = prompt(j, j.team, project().memory);
+    c.stdin.end(
+      (a.cli === "agy"
+        ? JSON.stringify({ event: "user", message: { content: text } })
+        : text) + "\n",
+    );
+    createInterface({ input: c.stderr }).on("line", log);
+    createInterface({ input: c.stdout }).on("line", (line) => {
+      if (worker !== c) return;
+      try {
+        const e = event(line);
+        if (e.fail) failed = e.log || "CLI hata döndürdü";
+        if (e.answer) answer = (answer + e.answer + "\n").slice(-32000);
+        if (e.final) final = String(e.final).slice(-32000);
+        if (e.cost != null) s.cost = e.cost;
+        if (e.usage) s.usage = e.usage;
+        if (e.action) {
+          s.action = e.action;
+          send("state", state());
+          log("› " + e.action);
+        }
+        log(e.log || e.answer || (!answer && e.final));
+      } catch {
+        log(line);
+      }
+    });
+    c.on("close", (code) => {
+      clearTimeout(c.timer);
+      if (worker !== c) return;
+      worker = null;
+      s.result = (final || answer).trim();
+      s.finished = Date.now();
+      try {
+        check(
+          !failed && code === 0 && s.result,
+          failed || tail || "Yanıt alınamadı • " + code,
+        );
+        check(!/^BLOCKED:/i.test(s.result), s.result.slice(0, 600));
+        if (!j.index) {
+          j.steps.push(...plan(s.result, j.team));
+          j.index = 1;
+          j.status = "approval";
+        } else {
+          j.index++;
+          j.status =
+            j.index === j.steps.length
+              ? "done"
+              : j.manual
+                ? "approval"
+                : "running";
+        }
+      } catch (e) {
+        j.status = "paused";
+        j.error = e.message;
+      }
+      save();
+      if (j.status === "running") run();
+    });
+  } catch (e) {
+    j.status = "paused";
+    j.error = e.message;
+    save();
+  }
+}
+function action(op, v) {
+  const a = db.agents.find((x) => x.id === v),
+    j = current();
+  const idle = !worker && !sessions.size;
+  switch (op) {
+    case "init":
+      scan();
+      break;
+    case "folder": {
+      check(idle);
+      const dir = v
+        ? Object.keys(db.projects).find((x) => x === v)
+        : dialog.showOpenDialogSync(w, { properties: ["openDirectory"] })?.[0];
+      if (dir) select(dir);
+      break;
+    }
+    case "show":
+      if (j) shell.openPath(j.cwd);
+      break;
+    case "terminal":
+      terminal(a);
+      break;
+    case "close":
+      sessions.get(v)?.kill();
+      break;
+    case "settings":
+      check(
+        idle &&
+          v.agents.length >= 2 &&
+          v.agents.length <= 8 &&
+          v.limit >= 1 &&
+          v.limit <= 180,
+      );
+      check(
+        v.agents.every(
+          (x) =>
+            providers.includes(x.cli) &&
+            x.name.trim() &&
+            x.role.trim() &&
+            /^a\d+$/.test(x.id),
+        ) && new Set(v.agents.map((x) => x.id)).size === v.agents.length,
+      );
+      db.agents = v.agents;
+      db.limit = v.limit;
+      save();
+      break;
+    case "memory":
+      check(root && !worker);
+      project().memory = v.slice(0, 8000);
+      save();
+      break;
+    case "start": {
+      check(root && idle && v.goal.trim() && v.goal.length <= 8000);
+      check(
+        !j || ["done", "cancelled"].includes(j.status),
+        "Önce mevcut işi bitirin veya iptal edin",
+      );
+      const team = structuredClone(db.agents);
+      const agent = v.target ? team.find((x) => x.id === v.target) : team[0];
+      cli(agent);
+      const id = randomUUID().slice(0, 10);
+      let cwd = root,
+        branch = "";
+      if (v.isolate) {
+        branch = "kovan/" + id;
+        cwd = path.join(path.dirname(root), "kovan-" + id);
+        execFileSync("git", ["worktree", "add", "-b", branch, cwd, "HEAD"], {
+          cwd: root,
+          windowsHide: true,
+        });
+      }
+      const steps = v.target
+        ? [{}, { id: agent.id, task: v.goal }]
+        : [{ id: agent.id, task: "Ekip planını oluştur" }];
+      project().jobs.unshift({
+        id,
+        goal: v.goal,
+        team,
+        cwd,
+        branch,
+        manual: v.manual,
+        steps,
+        index: v.target ? 1 : 0,
+        direct: !!v.target,
+        created: Date.now(),
+      });
+      project().jobs.length = Math.min(project().jobs.length, 40);
+      run();
+      break;
+    }
+    case "resume":
+      check(idle && ["paused", "approval"].includes(j.status));
+      if (v?.length) {
+        check(
+          v.length === j.steps.length - j.index &&
+            v.every((x) => x.task.trim() && j.team.some((a) => a.id === x.id)),
+        );
+        j.steps.splice(
+          j.index,
+          v.length,
+          ...v.map(({ id, task }) => ({ id, task })),
+        );
+      }
+      run();
+      break;
+    case "stop":
+      stop("Kullanıcı durdurdu");
+      break;
+    case "cancel":
+      check(!worker && j && ["paused", "approval"].includes(j.status));
+      j.status = "cancelled";
+      save();
+      break;
+    default:
+      throw Error("Geçersiz işlem");
+  }
+  return state();
+}
+ipcMain.handle("call", (e, op, v) => action(op, v));
+ipcMain.on("input", (e, id, s) => sessions.get(id)?.write(s));
+ipcMain.on("size", (e, id, c, r) => {
+  if (c > 1 && r > 1)
+    try {
+      sessions.get(id)?.resize(c, r);
+    } catch {}
+});
+if (!app.requestSingleInstanceLock()) app.quit();
+else
+  app.whenReady().then(() => {
+    file = path.join(app.getPath("userData"), "workspace.json");
+    db = fs.existsSync(file)
+      ? JSON.parse(fs.readFileSync(file, "utf8"))
+      : { agents: defaults, projects: {}, limit: 20 };
+    for (const p of Object.values(db.projects))
+      if (p.jobs[0]?.status === "running")
+        Object.assign(p.jobs[0], {
+          status: "paused",
+          error: "Önceki oturum kesildi",
+        });
+    if (db.last && fs.existsSync(db.last)) root = db.last;
+    scan();
+    w = new BrowserWindow({
+      width: 1480,
+      height: 960,
+      minWidth: 990,
+      minHeight: 730,
+      backgroundColor: "#101114",
+      autoHideMenuBar: true,
+      webPreferences: {
+        preload: path.join(__dirname, "preload.cjs"),
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+    w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    w.webContents.on("will-navigate", (e) => e.preventDefault());
+    w.webContents.on("before-input-event", (e, k) => {
+      if (k.key === "F5" || (k.control && k.key.toLowerCase() === "r"))
+        e.preventDefault();
+    });
+    w.on("close", (e) => {
+      if (worker || sessions.size) {
+        if (
+          dialog.showMessageBoxSync(w, {
+            message: "Çalışan oturumlar kapatılsın mı?",
+            buttons: ["Vazgeç", "Kapat"],
+          }) !== 1
+        )
+          return e.preventDefault();
+        stop("Uygulama kapatıldı");
+        for (const t of sessions.values()) t.kill();
+      }
+    });
+    app.on("second-instance", () => {
+      w.restore();
+      w.focus();
+    });
+    w.loadFile("dist/index.html");
+  });
+app.on("window-all-closed", () => app.quit());
