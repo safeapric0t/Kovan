@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 if (process.platform !== "win32") throw Error("Windows build only");
-const dest = "release/Kovan";
+const dest = "release/Kovan-" + require("./package.json").version;
 fs.cpSync("node_modules/electron/dist", dest, { recursive: true });
 fs.renameSync(dest + "/electron.exe", dest + "/Kovan.exe");
 const dir = dest + "/resources/app/";

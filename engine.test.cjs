@@ -9,6 +9,51 @@ const {
   resolveCLI,
 } = require("./engine.cjs");
 const read = (o) => event(JSON.stringify(o));
+const { advance, respond, modelArgs } = require("./engine.cjs");
+test("Model selection is a single validated argument", () => {
+  assert.deepEqual(modelArgs("gpt-test"), ["--model", "gpt-test"]);
+  assert.deepEqual(modelArgs(""), []);
+  assert.throws(() => modelArgs("--other-option"));
+});
+function sample() {
+  return {
+    team: defaults,
+    index: 1,
+    steps: [{}, { id: "a1", result: "KOVAN_TO a2 İnceler misin?" }],
+  };
+}
+test("A request waits for approval and returns the report to its sender", () => {
+  const j = sample();
+  advance(j);
+  assert.equal(j.status, "request");
+  respond(j, true);
+  assert.equal(j.status, "approval");
+  assert.deepEqual(
+    j.steps.slice(2).map((s) => s.id),
+    ["a2", "a1"],
+  );
+  j.steps[2].result = "Kontrol edildi";
+  advance(j);
+  const p = prompt(j, j.team, "");
+  for (const token of ["Kontrol edildi", "Nova", "agy", "Atlas", "codex"])
+    assert.ok(p.includes(token));
+});
+test("Rejection, unknown agents and handoff limit cannot trigger extra steps", () => {
+  const j = sample();
+  advance(j);
+  respond(j, false);
+  assert.equal(j.status, "done");
+  for (const id of ["a1", "a99"]) {
+    const x = sample();
+    x.steps[1].result = "KOVAN_TO " + id + " Test";
+    advance(x);
+    assert.equal(x.status, "done");
+  }
+  const max = sample();
+  max.requests = 4;
+  advance(max);
+  assert.equal(max.status, "done");
+});
 test("Manager cannot invent agents or pass executable fields", () => {
   const rows = [{ id: "a1", task: "Test" }];
   assert.deepEqual(

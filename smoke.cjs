@@ -51,11 +51,52 @@ const path = require("node:path"),
     await page.locator(".composer textarea").fill("Merhaba");
     await page.getByText("Plan oluştur").click();
     await page.getByText("Onayla ve çalıştır").click();
-    await page.locator("article").getByText("Tamamlandı").waitFor();
+    await page
+      .locator("article .block")
+      .first()
+      .getByText("Tamamlandı")
+      .waitFor();
     const j = await page.evaluate(
       async () => (await window.kovan.call("init")).jobs[0],
     );
     assert.equal(j.steps[2].result, "Bitti");
+    await page.keyboard.press("Escape");
+    await page.getByTitle("Ekip ayarları").click();
+    await page.getByLabel("Rol şablonu").nth(1).selectOption("Editör");
+    await page.getByLabel("Model kimliği").first().fill("demo-model");
+    await page
+      .locator("article .block")
+      .nth(1)
+      .locator("select")
+      .first()
+      .selectOption("web");
+    await page.getByText("Kaydet", { exact: true }).click();
+    await page.locator(".composer select").selectOption("a1");
+    await page.locator(".composer textarea").fill("Deneme");
+    await page.getByText("Gönder", { exact: true }).click();
+    const text = await page.getByLabel("Claude metni").inputValue();
+    for (const t of ["demo-model", "Editör", "Deneme"])
+      assert.ok(text.includes(t));
+    await page
+      .getByLabel("Claude yanıtı")
+      .fill("KOVAN_TO a2 Raporu değerlendir");
+    await page.getByText("Yanıtı ekibe ver").click();
+    await page.getByText("Plana ekle", { exact: true }).click();
+    await page.getByText("Onayla ve çalıştır").click();
+    await page.getByLabel("Claude metni").waitFor();
+    assert.ok(
+      (await page.getByLabel("Claude metni").inputValue()).includes("Bitti"),
+    );
+    await page.getByLabel("Claude yanıtı").fill("Rapor hazır");
+    await page.getByText("Yanıtı ekibe ver").click();
+    await page
+      .locator("article .block")
+      .first()
+      .getByText("Tamamlandı")
+      .waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByTitle("Ekip akışı").click();
+    await page.getByText("Rapor hazır", { exact: true }).waitFor();
     console.log("Electron smoke OK");
   } finally {
     await app.close();

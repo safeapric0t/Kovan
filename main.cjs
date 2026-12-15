@@ -11,11 +11,14 @@ const {
   resolveCLI,
   flags,
   event,
-  plan,
+  modelArgs,
+  advance,
+  respond,
   prompt,
 } = require("./engine.cjs");
 let w, file, db, root, worker, tools;
 const sessions = new Map();
+const models = { codex: [], agy: [], claude: ["sonnet", "opus", "haiku"] };
 const project = () => db.projects[root];
 const current = () => project()?.jobs[0];
 const send = (...a) => {
@@ -28,6 +31,7 @@ const state = () => ({
   agents: db.agents,
   limit: db.limit,
   tools,
+  models,
   open: [...sessions.keys()],
   ...project(),
 });
@@ -37,6 +41,15 @@ function save() {
   send("state", state());
 }
 function scan() {
+  try {
+    const cache = path.join(
+      process.env.CODEX_HOME || path.join(app.getPath("home"), ".codex"),
+      "models_cache.json",
+    );
+    models.codex = JSON.parse(fs.readFileSync(cache, "utf8"))
+      .models.filter((m) => m.visibility === "list")
+      .map((m) => m.slug);
+  } catch {}
   tools = Object.fromEntries(
     providers.map((n) => [n, resolveCLI(n)?.at(-1) || null]),
   );
@@ -54,7 +67,7 @@ function check(test, message = "İşlem şu anda kullanılamıyor") {
 function cli(a) {
   const cmd = resolveCLI(a.cli);
   check(cmd, a.cli + " PATH içinde bulunamadı");
-  return cmd;
+  return [...cmd, ...modelArgs(a.model)];
 }
 function terminal(a) {
   check(root && !sessions.has(a.id) && !worker);
@@ -108,6 +121,14 @@ function run() {
     a = j.team.find((x) => x.id === s.id);
   try {
     check(!worker && !sessions.size);
+    if (a.cli === "web") {
+      j.status = "web";
+      j.error = "";
+      s.started = Date.now();
+      s.webPrompt = prompt(j, j.team, project().memory);
+      save();
+      return;
+    }
     const [bin, ...args] = cli(a);
     const c = spawn(bin, [...args, ...flags(a.cli, !j.index)], {
       cwd: j.cwd,
@@ -177,19 +198,7 @@ function run() {
           failed || tail || "Yanıt alınamadı • " + code,
         );
         check(!/^BLOCKED:/i.test(s.result), s.result.slice(0, 600));
-        if (!j.index) {
-          j.steps.push(...plan(s.result, j.team));
-          j.index = 1;
-          j.status = "approval";
-        } else {
-          j.index++;
-          j.status =
-            j.index === j.steps.length
-              ? "done"
-              : j.manual
-                ? "approval"
-                : "running";
-        }
+        advance(j);
       } catch (e) {
         j.status = "paused";
         j.error = e.message;
@@ -211,6 +220,25 @@ function action(op, v) {
     case "init":
       scan();
       break;
+    case "webOpen":
+      shell.openExternal("https://claude.ai/new");
+      break;
+    case "webAnswer": {
+      check(idle && j.status === "web" && v.trim() && v.length <= 32000);
+      const s = j.steps[j.index];
+      s.result = v.trim();
+      s.finished = Date.now();
+      advance(j);
+      if (j.status === "running") j.status = "approval";
+      delete s.webPrompt;
+      save();
+      break;
+    }
+    case "request":
+      check(idle);
+      respond(j, v === true);
+      save();
+      break;
     case "folder": {
       check(idle);
       const dir = v
@@ -223,28 +251,28 @@ function action(op, v) {
       if (j) shell.openPath(j.cwd);
       break;
     case "terminal":
-      terminal(a);
+      terminal(
+        (j && !["done", "cancelled"].includes(j.status)
+          ? j.team
+          : db.agents
+        ).find((x) => x.id === v),
+      );
       break;
     case "close":
       sessions.get(v)?.kill();
       break;
     case "settings":
-      check(
-        idle &&
-          v.agents.length >= 2 &&
-          v.agents.length <= 8 &&
-          v.limit >= 1 &&
-          v.limit <= 180,
-      );
+      check(idle && v.agents.length >= 2 && v.limit >= 1 && v.limit <= 180);
       check(
         v.agents.every(
           (x) =>
-            providers.includes(x.cli) &&
+            (providers.includes(x.cli) || x.cli === "web") &&
             x.name.trim() &&
             x.role.trim() &&
             /^a\d+$/.test(x.id),
         ) && new Set(v.agents.map((x) => x.id)).size === v.agents.length,
       );
+      for (const x of v.agents) modelArgs(x.model);
       db.agents = v.agents;
       db.limit = v.limit;
       save();
@@ -262,7 +290,7 @@ function action(op, v) {
       );
       const team = structuredClone(db.agents);
       const agent = v.target ? team.find((x) => x.id === v.target) : team[0];
-      cli(agent);
+      if (agent.cli !== "web") cli(agent);
       const id = randomUUID().slice(0, 10);
       let cwd = root,
         branch = "";
@@ -312,7 +340,11 @@ function action(op, v) {
       stop("Kullanıcı durdurdu");
       break;
     case "cancel":
-      check(!worker && j && ["paused", "approval"].includes(j.status));
+      check(
+        !worker &&
+          j &&
+          ["paused", "approval", "request", "web"].includes(j.status),
+      );
       j.status = "cancelled";
       save();
       break;
@@ -321,7 +353,24 @@ function action(op, v) {
   }
   return state();
 }
-ipcMain.handle("call", (e, op, v) => action(op, v));
+ipcMain.handle("call", async (e, op, v) => {
+  if (op === "models") {
+    const [file, ...args] = cli({ cli: "agy" });
+    const { stdout } = await require("node:util").promisify(
+      require("node:child_process").execFile,
+    )(file, [...args, "models"], { timeout: 15000, windowsHide: true });
+    models.agy = stdout
+      .split(/\r?\n/)
+      .filter((line) => line.includes("\t"))
+      .map((line) => line.split("\t")[0].trim());
+    check(
+      models.agy.length,
+      "Model listesi alınamadı. Model kimliğini elle yazabilirsin.",
+    );
+    return state();
+  }
+  return action(op, v);
+});
 ipcMain.on("input", (e, id, s) => sessions.get(id)?.write(s));
 ipcMain.on("size", (e, id, c, r) => {
   if (c > 1 && r > 1)

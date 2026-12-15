@@ -30,11 +30,37 @@ import {
   Trash2,
   PanelLeft,
   History,
+  Copy,
+  MessagesSquare,
 } from "lucide-react";
 import "./style.css";
 const api = window.kovan,
   terms = new Map(),
-  labels = { claude: "Claude Code", agy: "Antigravity", codex: "Codex" };
+  labels = {
+    claude: "Claude Code",
+    agy: "Antigravity",
+    codex: "Codex",
+    web: "Claude Web",
+  };
+const templates = {
+  Araştırmacı:
+    "Kaynakları karşılaştır. Kanıtları, belirsizlikleri ve bağlantıları özetle.",
+  Editör: "Metni hedef kitleye göre düzenle. Anlamı koru ve tekrarları çıkar.",
+  "Ürün yöneticisi":
+    "Kullanıcı ihtiyaçlarını, öncelikleri ve kabul ölçütlerini belirle.",
+  "UX tasarımcısı":
+    "Kullanıcı akışını ve erişilebilirliği incele. Somut ekran önerileri ver.",
+  "Veri analisti":
+    "Veri kalitesini kontrol et. Bulguları hesaplarla ve sınırlamalarıyla açıkla.",
+  Çevirmen:
+    "Bağlama uygun doğal çeviri yap. Özel adları ve terimleri tutarlı kullan.",
+  "İçerik üreticisi": "Hedef kitle ve kanal için özgün içerik hazırla.",
+  Planlamacı:
+    "Bağımlılıkları ve beklenen çıktıları belirleyerek işleri sırala.",
+  Geliştirici: "İstenen özelliği uygula ve doğrula.",
+  "Test uzmanı": "Testleri çalıştır ve hataları tekrarlama adımlarını yaz.",
+  Eleştirmen: "Sonuçları bağımsız incele. Eksikleri önem sırasına koy.",
+};
 const colors = [
   "#ffb465",
   "#81b7ff",
@@ -44,6 +70,8 @@ const colors = [
   "#dfdc81",
 ];
 const statuses = {
+  request: "Ajan isteği",
+  web: "Claude yanıtı bekleniyor",
   running: "Çalışıyor",
   done: "Tamamlandı",
   approval: "Onay bekliyor",
@@ -199,14 +227,11 @@ function Pane({
             </div>
             <p>
               {!available
-                ? "CLI bulunamadı. Ekip ayarlarını kontrol et."
+                ? a.cli === "web"
+                  ? "Görevler üzerinden metni Claude’a kopyala ve yanıtını geri getir."
+                  : "CLI bulunamadı. Ekip ayarlarını kontrol et."
                 : !ready
-                  ? [
-                      "Hedefini adımlara böler ve ekibe dağıtır.",
-                      "Onayladığın planı koda dönüştürür.",
-                      "Testleri çalıştırır ve hataları raporlar.",
-                      "Değişiklikleri inceler ve riskleri bildirir.",
-                    ][i] || a.brief
+                  ? a.brief.slice(0, 110)
                   : busy
                     ? "Görev sırasını bekliyor."
                     : "Etkileşimli oturum açabilirsin."}
@@ -228,7 +253,9 @@ function Pane({
         <TerminalSquare />
         {labels[a.cli]}
         <span className="spacer" />
-        {opened ? "Etkileşimli" : active ? "Otomatik" : a.cli}
+        <span className="modelName" title={a.model}>
+          {a.cli === "web" ? "Manuel" : a.model || "CLI varsayılanı"}
+        </span>
       </footer>
     </section>
   );
@@ -238,7 +265,28 @@ function Settings({ s, call, close }) {
     [limit, setLimit] = use(s.limit);
   return (
     <>
-      <p>İlk ajan ekibi yönetir. Her rol için CLI ve çalışma talimatı seç.</p>
+      <p>
+        İlk ajan ekibi yönetir. Rolünü kendin yaz veya bir şablon seç. Model
+        alanı boşsa CLI varsayılanı kullanılır. Listeler erişim garantisi
+        vermez.
+      </p>
+      <div className="row">
+        <button
+          className="soft"
+          onClick={() =>
+            set(
+              team.map((a, i) =>
+                a.cli === "claude"
+                  ? { ...a, cli: i === 0 ? "codex" : "agy", model: "" }
+                  : a,
+              ),
+            )
+          }
+        >
+          Claude Code yerine Codex / AGY
+        </button>
+        <button onClick={() => call("models")}>AGY modellerini getir</button>
+      </div>
       {team.map((a, i) => {
         const edit = (o) =>
           set(team.map((x) => (x === a ? { ...a, ...o } : x)));
@@ -260,7 +308,7 @@ function Settings({ s, call, close }) {
               />
               <select
                 value={a.cli}
-                onChange={(e) => edit({ cli: e.target.value })}
+                onChange={(e) => edit({ cli: e.target.value, model: "" })}
               >
                 {Object.entries(labels).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -277,6 +325,44 @@ function Settings({ s, call, close }) {
                 </button>
               )}
             </div>
+            <div className="row">
+              <select
+                aria-label="Rol şablonu"
+                value=""
+                onChange={(e) => {
+                  if (e.target.value)
+                    edit({
+                      role: e.target.value,
+                      brief: templates[e.target.value],
+                    });
+                }}
+              >
+                <option value="">Rol şablonu…</option>
+                {Object.keys(templates).map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+              {a.cli === "web" ? (
+                <small>
+                  Modeli Claude sohbetinde seç. Kovan yalnızca metin aktarır.
+                </small>
+              ) : (
+                <>
+                  <input
+                    list={"models" + a.id}
+                    aria-label="Model kimliği"
+                    placeholder="Model seç veya kimlik yaz"
+                    value={a.model || ""}
+                    onChange={(e) => edit({ model: e.target.value.trim() })}
+                  />
+                  <datalist id={"models" + a.id}>
+                    {s.models[a.cli].map((m) => (
+                      <option value={m} key={m} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </div>
             <textarea
               value={a.brief}
               aria-label="Talimat"
@@ -285,7 +371,7 @@ function Settings({ s, call, close }) {
           </div>
         );
       })}
-      {team.length < 8 && (
+      {
         <button
           onClick={() =>
             set([
@@ -302,7 +388,7 @@ function Settings({ s, call, close }) {
         >
           <Plus /> Ajan ekle
         </button>
-      )}
+      }
       <label>
         Adım süresi (dakika)
         <input
@@ -334,6 +420,13 @@ function Settings({ s, call, close }) {
 }
 function Job({ j, call, current }) {
   const [draft, edit] = use(null);
+  const [reply, setReply] = use(""),
+    [copied, copy] = use(false);
+  const who = (id) => j.team.find((a) => a.id === id)?.name;
+  useEffect(() => {
+    setReply("");
+    copy(false);
+  }, [j.index]);
   useEffect(() => edit(null), [j.status, j.index]);
   const steps = draft || j.steps.slice(j.index);
   return (
@@ -344,6 +437,69 @@ function Job({ j, call, current }) {
         {new Date(j.created).toLocaleString("tr")}
       </div>
       <h3>{j.goal}</h3>
+      {current && j.status === "web" && (
+        <>
+          <p>
+            {who(j.steps[j.index].id)} için metni gözden geçir. Kopyalarken
+            proje bilgilerine dikkat et. Claude sohbetinde modelini kendin seç.
+          </p>
+          <textarea
+            aria-label="Claude metni"
+            readOnly
+            rows={6}
+            value={j.steps[j.index].webPrompt}
+          />
+          <div className="row">
+            <button
+              onClick={async () => {
+                await navigator.clipboard.writeText(j.steps[j.index].webPrompt);
+                copy(true);
+              }}
+            >
+              <Copy />
+              {copied ? "Kopyalandı" : "Metni kopyala"}
+            </button>
+            <button onClick={() => call("webOpen")}>Claude’u aç ↗</button>
+          </div>
+          <textarea
+            aria-label="Claude yanıtı"
+            rows={5}
+            placeholder="Yanıtı buraya yapıştır"
+            maxLength={32000}
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+          />
+          <div className="row">
+            <button
+              className="primary"
+              disabled={!reply.trim()}
+              onClick={() => call("webAnswer", reply)}
+            >
+              Yanıtı ekibe ver
+            </button>
+            <button onClick={() => call("cancel")}>İptal et</button>
+          </div>
+        </>
+      )}
+      {current && j.status === "request" && (
+        <>
+          <h3>
+            {who(j.request.from)} → {who(j.request.to)}
+          </h3>
+          <p>{j.request.message}</p>
+          <p>
+            İstersen bu isteği ve gönderene dönüş adımını plana ekle.
+            Çalıştırmadan önce düzenleyebilirsin.
+          </p>
+          <div className="row">
+            <button className="primary" onClick={() => call("request", true)}>
+              Plana ekle
+            </button>
+            <button onClick={() => call("request", false)}>Reddet</button>
+            <button onClick={() => call("cancel")}>İptal et</button>
+          </div>
+        </>
+      )}
       {j.branch && (
         <p>
           {j.branch} · {j.cwd}
@@ -361,6 +517,7 @@ function Job({ j, call, current }) {
               <div className="row">
                 {i < j.index ? <Check /> : <Clock3 />}
                 {j.team.find((a) => a.id === step.id)?.name}{" "}
+                {j.team.find((a) => a.id === step.id)?.model} {step.decision}
                 {step.started && time(step.started)}{" "}
                 {step.cost != null && "$" + step.cost.toFixed(3)}{" "}
                 {step.usage &&
@@ -458,10 +615,10 @@ function App() {
   }, []);
   const j = s?.jobs?.[0],
     busy = j?.status === "running",
-    pending = ["approval", "paused"].includes(j?.status);
+    pending = ["approval", "paused", "web", "request"].includes(j?.status);
   useEffect(() => {
     if (pending) show("Görevler");
-  }, [j?.status, s?.root]);
+  }, [j?.status, j?.index, s?.root]);
   useEffect(() => {
     note(s?.memory || "");
     focus(null);
@@ -510,6 +667,7 @@ function App() {
           [LayoutGrid, "Terminaller"],
           [ListTodo, "Görevler"],
           [BookOpen, "Hafıza"],
+          [MessagesSquare, "Ekip akışı"],
           [Settings2, "Ekip ayarları"],
         ].map(([Icon, n], i) => (
           <button
@@ -600,8 +758,8 @@ function App() {
             <button onClick={() => show("Görevler")}>
               <ListTodo />
               {statuses[j.status]} ·{" "}
-              {j.direct ? 1 : Math.min(j.index + 1, j.steps.length)}/
-              {j.direct ? 1 : j.steps.length}
+              {Math.min(j.index + 1, j.steps.length) - Number(j.direct)}/
+              {j.steps.length - Number(j.direct)}
             </button>
             <span>{j.goal}</span>
             {busy && (
@@ -732,6 +890,52 @@ function App() {
                   hazırladığında burada düzenleyip onaylayabilirsin.
                 </p>
               ))}
+            {panel === "Ekip akışı" && (
+              <>
+                <p>
+                  Son görevin raporları ve istekleri. Manuel terminaller
+                  birbirlerinin ekranını okuyamaz.
+                </p>
+                {!j ? (
+                  <p>
+                    Bir ekip görevi başlattığında devirleri burada görebilirsin.
+                  </p>
+                ) : (
+                  <>
+                    <h3>{j.goal}</h3>
+                    {j.steps.map((step, i) => {
+                      const agent = j.team.find((x) => x.id === step.id);
+                      if (!agent) return null;
+                      return (
+                        <div className="block" key={i}>
+                          <div className="row">
+                            <Badge i={j.team.indexOf(agent)} />
+                            <b>{agent.name}</b> {labels[agent.cli]}{" "}
+                            {agent.model}
+                          </div>
+                          <p>{step.task}</p>
+                          {i > 0 && step.result ? (
+                            <pre>{step.result}</pre>
+                          ) : (
+                            <small>
+                              {i < j.index
+                                ? "Plan paylaşıldı"
+                                : i === j.index
+                                  ? statuses[j.status]
+                                  : "Sırada"}
+                            </small>
+                          )}
+                          {step.decision && <b>İstek · {step.decision}</b>}
+                        </div>
+                      );
+                    })}
+                    <button onClick={() => show("Görevler")}>
+                      Görevi yönet
+                    </button>
+                  </>
+                )}
+              </>
+            )}
             {panel === "Hafıza" && (
               <>
                 <p>
@@ -767,7 +971,10 @@ function App() {
                   s={s}
                   call={async (op, v) => {
                     const ok = await call(op, v);
-                    if (ok) to("");
+                    if (ok) {
+                      to("");
+                      focus(null);
+                    }
                     return ok;
                   }}
                   close={close}

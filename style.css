@@ -1,3 +1,19 @@
+.modelName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 58%;
+}
+article .block {
+  grid-template-columns: minmax(0, 1fr);
+}
+article .row {
+  flex-wrap: wrap;
+}
+article .row input {
+  flex: 1;
+  min-width: 85px;
+}
 * {
   box-sizing: border-box;
 }
