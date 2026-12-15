@@ -1,79 +1,75 @@
+<div align="center">
+
 # Kovan
 
-[0.11.0 sürüm notları ve test kapsamı](RELEASE.md)
+**Codex, Claude Code and Antigravity CLI in one Windows workspace.**
 
-Claude Code, Antigravity CLI ve Codex için Türkçe ve İngilizce masaüstü çalışma alanı. Windows x64 ön sürümü, MIT lisansı.
+[Download v0.11.0 beta](https://github.com/safeapric0t/Kovan/releases/tag/v0.11.0) · [User guide](docs/guide.md) · [Türkçe](README.tr.md) · [Report a bug](https://github.com/safeapric0t/Kovan/issues/new)
 
-![Kovan ana ekranı](docs/kovan.png)
+Windows x64 &nbsp; · &nbsp; English / Türkçe &nbsp; · &nbsp; [MIT](LICENSE)
 
-## 0.11.0 ile ilk kullanım
+</div>
 
-**İlk kurulum** üzerinden dil seçin ve hesapları kontrol edin. Oturum algılanması ücretli modele erişim garantisi vermez. **Ekip ayarları** içinde Yazılım, Araştırma veya Pazarlama şablonunu seçin. Model alanlarını gözden geçirin. Kullanım kotası bittiğinde başka bir sağlayıcıya aktarım istiyorsanız ilgili ajan için yedek seçip kaydedin. Bu seçenek kapalı başlar. İlk denemenin kısmi değişiklikleri korunur.
+![Four terminal panes in Kovan showing a sample CSV export task](docs/workspace.png)
 
-![Organizasyon](docs/organization.png)
+*Demo session with simulated terminal output. Kovan uses the CLI tools and accounts you install on your computer.*
 
-- **Organizasyon** ekranında ajan kutusuna tıklayarak terminale geçin. Aktif bağlantılar hareketli gösterilir.
-- **Sohbet** seçilen CLI’a son 12 sohbet mesajını iletir. Her birinden en fazla 1800 karakter alınır. Farklı CLI ajanlarına eşzamanlı yazılabilir. İzin kutusu işaretlenirse ajan bir soruyu diğer ajana iletebilir. Bir kullanıcı mesajından en fazla iki ek çağrı başlatılır. Aynı anda meşgul olan ajan için otomatik sıra tutulmaz. Manuel terminaller bağımsızdır. Claude Web için Görevler ekranını kullanın.
-- **Paralel işler** için Git deposunun kök klasörünü seçin. 2–6 farklı CLI ajanına bağımsız görevler yazın. Her biri son commit'ten ayrı bir worktree alır. Görevler ve hafıza seçili sağlayıcılara gider. Yöneticili planlar sıralı yürür. Paralel çalışma kullanıcı seçimiyle başlar.
-- **Değişiklikler** altında dal seçerek Git farklarını inceleyin. Onay yalnızca önizleme değişmediyse, proje klasörü temizse ve başlangıç commit'i aynıysa metin yamasını uygular. Commit oluşturulmaz. Bir sonraki yamadan önce ana klasör yeniden temiz olmalıdır. İkili dosyaları, çok büyük değişiklikleri ve çakışmaları elle inceleyin. Ana klasörde çalışan araçlar değişiklikleri doğrudan diske yazar.
-- **Kullanım** son 1000 kayıt için araçların bildirdiği tüketimi özetler. Kullanılabilir olduğunda AGY kota değerleri hesap kontrolüyle gelir. Eksik tutarlar gerçek faturanın yerini tutmaz. Son 200 sohbet kaydı, paralel görev sonuçları ve kullanım kayıtları proje verileriyle yerel olarak tutulur. Kurulum ekranında bu verileri JSON olarak dışa aktarabilir veya proje kaydını silebilirsiniz. Projenin dosyaları ve Git dalları silinmez.
+## Try it on a small change
 
-## Başlangıç
+Say you want to add CSV export to a reports page. One agent can work on the writer while another builds a set of test fixtures from the same starting commit. You can watch both terminals, inspect each patch and decide what reaches your project.
 
-Windows paketini tamamen çıkarıp Kovan.exe dosyasını çalıştırın. EXE dosyasının yanındaki klasörleri koruyun. Paket imzasızdır. CLI araçları pakete dahil değildir. Kullandığınız araçları kurup kendi hesaplarınızla oturum açın. Kovan, PATH içindeki claude.exe, agy.exe, codex.exe ve desteklenen npm kurulumlarını arar. npm üzerinden gelen JS başlatıcıları için node.exe gerekir.
+| What you want to do | Where to go |
+| --- | --- |
+| Talk directly to an installed CLI | **Terminals** opens interactive sessions side by side. |
+| Review a plan before the team starts | **Create plan** lets you edit assignments and approve the sequence. |
+| Split independent tasks across 2–6 agents | **Parallel work** gives each agent a separate Git worktree. |
+| Ask one agent to consult another | **Chat** supports up to two optional follow-up calls per message. |
+| Inspect a patch before applying it | **Changes** shows the diff and checks the target for local edits. |
+| Pick models and optional quota fallbacks | **Team settings** keeps those choices under your control. |
 
-1. **Ekip ayarları** ekranında bulunan CLI yollarını kontrol edin. İsterseniz tüm rolleri tek sağlayıcıya atayın. İlk satır yönetici rolüdür. En az iki ajan gerekir. Sabit üst sınır yoktur. Çok sayıda terminal açmak bellek tüketimini artırır.
-2. **Proje aç** ile güvendiğiniz klasörü seçin.
-3. **Tümünü aç** her ajan için ayrı bir etkileşimli terminal başlatır. Terminale tıklayıp yazın. Başlıktaki oklarla büyütün, Esc ile geri dönün. Bu oturumlar normal CLI oturumlarıdır. Rol talimatları ve hafıza yalnızca otomatik görevlerde eklenir.
-4. Otomatik çalışma için terminalleri kapatın. **Tüm ekip** seçiliyken hedefinizi yazıp Ctrl + Enter kullanın. Yönetici en fazla on adım önerir. **Görevler** içinde ajan ve talimatları değiştirip onaylayın. Tek ajan seçimi doğrudan çalışır.
-5. Otomatik adımlar aynı çalışma klasöründe sırayla yürür. Her adım daha önceki çalışanların son 4000 karakterlik raporlarını alır. **Her adımı onayla** seçeneği her devirde durur. Hata veya zaman aşımı sonrası adımı tekrar çalıştırmadan önce oluşan dosyaları kontrol edin.
-6. **Ayrı dal** için Git ve en az bir commit gerekir. Proje klasörünün yanında son HEAD üzerinden yeni worktree oluşturulur. Kaydedilmemiş değişiklikler taşınmaz. Görevler ekranından klasöre ulaşın. İnceleme, birleştirme ve worktree temizliği kullanıcı denetimindedir.
+<details>
+<summary>See the team map</summary>
 
-## Rol ve model seçimi
+![Kovan organization view showing two active agents in a demo session](docs/team.png)
 
-Ekip ayarlarında rolü serbest yazın veya 11 örnekten birini seçin. Şablon seçimi o ajanın rolünü ve talimatını değiştirir. İlk ajan plan yapar. Yeni kurulumda Codex ve Antigravity atanır. Önceki ayarlar otomatik değiştirilmez.
+Select an agent to focus its terminal. The map shows activity and recent handoffs.
 
-Model alanına tıklayıp önerilerden bir kimlik seçin veya kendiniz girin. Codex önerileri yerel model önbelleğinden gelir. Antigravity için **AGY modellerini getir** düğmesi agy models komutunu çalıştırır. Claude Code önerileri model takma adlarıdır. Kovan seçili kimliği hem manuel hem otomatik başlatmada --model ile verir. Boş alan CLI varsayılanıdır. Sağlayıcıların erişim, kota ve model eşleştirmesi değişebilir. Mevcut görev oluşturulduğu andaki ayarları saklar.
+</details>
 
-## Ekip akışı ve Claude Web
+## Get started
 
-Otomatik bir görevde her ajan ekibin kimliklerini, rollerini, araçlarını, model tercihlerini, kalan planı ve önceki raporları alır. Son satırı örneğin **KOVAN_TO a2 Bu rapordaki tarihleri kontrol eder misin?** olan bir yanıt, istek oluşturur. Kullanıcı kabul ederse alıcıya ve ardından gönderene iki adım eklenir. Çalıştırmadan önce plan yine onaya gelir. Bir görevde dört ek istek kabul edilebilir. Ekip akışı son görevi gösterir. Manuel terminal oturumları bağımsızdır.
+1. Download **[Kovan-0.11.0-win-x64.zip](https://github.com/safeapric0t/Kovan/releases/download/v0.11.0/Kovan-0.11.0-win-x64.zip)**. Extract the entire archive and run **Kovan.exe**. The portable executable does not have a Windows Authenticode signature.
+2. Install and sign in to at least one supported CLI. Use **EN** in the top bar for English, then **Setup → Check accounts**. A detected login does not guarantee model access.
+3. In **Team settings**, assign installed tools to your agents. You can use one provider for the whole team. Leave the model blank to use its CLI default.
+4. Open a trusted project. For a first run, choose a single agent and ask it to summarize the README. For code changes, start with **Separate branch** in a Git repository with a commit.
 
-Claude Web seçimi tarayıcı üzerinden elle metin alışverişi içindir. Görevler ekranında hazırlanan metni inceleyip kopyalayın, Claude sohbetinde gönderin, yanıtı Kovan'a yapıştırın. Claude Web dosyalara doğrudan erişemez. Yanıt önceki raporlar gibi sonraki adımlara aktarılabilir. Hassas bilgileri paylaşmayın. Web yanıtı göreve kaydedilir.
+**Before sending a task:** CLIs can read files, run commands and use your provider quota. Direct sessions work in the selected project. Worktrees separate changes but do not sandbox a process. [Read about data sharing and permissions](docs/guide.md#data-and-permissions).
 
-## Veri ve izinler
+## Provider support
 
-Otomatik akış hedefinizi, proje hafızasını ve önceki raporları seçtiğiniz CLI sağlayıcılarına iletir. CLI araçları kendi izinleriyle dosya okuyabilir, değiştirebilir ve komut çalıştırabilir. Git dalı bir güvenlik sınırı sağlamaz. Rol açıklamaları talimattır. API, kota ve ücretler sağlayıcınıza bağlıdır. Kovan bunları sınırlamaz. Gösterilen maliyet ve tokenlar aracın döndürdüğü kadardır.
+| Provider | How it connects |
+| --- | --- |
+| Codex | Local `codex` CLI |
+| Claude Code | Local `claude` CLI with an eligible account |
+| Antigravity | Local `agy` CLI with an eligible Google account |
+| Claude Web | Manual copy and paste through **Tasks**. No browser automation. |
 
-Son 40 görev, yanıtlar, klasör yolları ve notlar Electron kullanıcı veri dizininde workspace.json dosyasında şifresiz saklanır. Windows üzerinde genellikle %APPDATA%/kovan altındadır. Sıfırlamak için uygulama kapalıyken bu dosyayı yedekleyip kaldırın. Terminal geçmişini Kovan ayrıca diske yazmaz. CLI araçlarının kendi geçmiş ayarları geçerlidir. Günlükleri, görevleri ve ekran görüntülerini paylaşmadan önce kişisel verileri ayıklayın.
+## Build and test
 
-## Geliştirme
-
-Windows x64 ve Node.js 24 ile sınandı. Temiz bir klasörde çalışın.
+Use Windows x64, Node.js 24 and Git. From the repository root run
 
 ```powershell
 npm ci
 npm test
 npm start
-npm run smoke
-npm run pack
 ```
 
-Paket release/Kovan-0.11.0 altına çıkar. npm run smoke Windows üzerinde geçici bir Codex taklidiyle dört terminal, plan onayı, model ataması, Claude Web yanıt aktarımı ve ajanlar arası istek akışını sınar. Gerçek sağlayıcı görevlerini sınamaz. Diğer işletim sistemleri için paket sağlanmaz.
+Run `npm run smoke` for the desktop flow with local test providers. Run `npm run pack` to build the portable folder in `release/`. See the [Windows CI template](docs/windows.yml.example) and [release notes](RELEASE.md).
 
-- main.cjs süreçleri, zaman aşımını, Git çalışma klasörlerini ve proje kayıtlarını yönetir.
-- engine.cjs CLI başlatıcılarını, olay ayrıştırmayı, plan doğrulamayı ve bağlamı içerir.
-- preload.cjs Electron köprüsüdür. ui.jsx ve style.css arayüzü oluşturur.
+## Beta scope
 
-## Bilinen sınırlar
+The Windows package has been tested with local CLI fixtures and temporary Git repositories. A live Codex planning request succeeded during development. Google verification blocked the Antigravity step. The full multi-provider workflow still needs real-account testing. Some provider messages and task instructions may appear in Turkish.
 
-Etkileşimli durumlar terminaldeki son İngilizce ifadelerden tahmin edilir. Otomatik akış CLI olaylarını kullanır. Durumlar modelin gizli düşüncelerini göstermez. Başarılı çıkış ve bir yanıt alınması kodun doğru çalıştığını garanti etmez. İnteraktif izin gereken işlemler otomatik modda başarısız olabilir. Yeniden deneme aynı adımı baştan çalıştırır. Otomatik dağıtım ve birleştirme yerine paralel görevleri siz belirleyip yamaları ayrı ayrı onaylarsınız.
+[Open an issue](https://github.com/safeapric0t/Kovan/issues/new) with your Windows build, CLI version, reproduction steps and expected result. Remove tokens, account details, private paths and project content first.
 
-CLI arayüzleri zamanla değişebilir. [Antigravity olay biçimi](https://antigravity.google/docs/cli/headless/) için sağlayıcının belgesine bakın. Hata bildirirken işletim sistemi, CLI sürümü, tekrar adımları ve hassas verileri çıkarılmış çıktıyı ekleyin.
-
-## Lisans
-
-MIT. CLI ürünlerinin lisansları ve kullanım koşulları ayrıdır. Kovan bağımsız bir projedir.
-
-
-
+Kovan is an independent project. Provider accounts, subscriptions and CLI licenses are separate.
